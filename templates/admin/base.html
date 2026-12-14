@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
   <!-- Load Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% block extra_css %}{% endblock %}
 </head>
 <body class="admin-portal">
@@ -61,6 +62,12 @@
           <span>Reports</span>
         </a>
       </li>
+      <li class="menu-item">
+        <a href="/admin/assistant" {% if 'assistant' in request.path %}class="active"{% endif %}>
+          <i data-lucide="sparkles"></i>
+          <span>AI Assistant</span>
+        </a>
+      </li>
     </ul>
     
     <div class="sidebar-footer">
@@ -72,7 +79,7 @@
           <div class="user-name">{{ session.user.name }}</div>
           <div class="user-role">Administrator</div>
         </div>
-        <a href="/logout" class="btn-logout-sidebar" title="Logout">
+        <a href="/logout" class="btn-logout-sidebar" title="Logout" aria-label="Log out">
           <i data-lucide="log-out" style="width:16px; height:16px;"></i>
         </a>
       </div>
@@ -90,9 +97,16 @@
           <div class="page-title">{% block page_title %}Admin Portal{% endblock %}</div>
         </div>
       </div>
-      <div class="header-pill">
-        <i data-lucide="user-circle"></i>
-        <span>Welcome, <strong>{{ session.user.name }}</strong></span>
+      <div class="header-right">
+        <span id="live-clock" aria-label="Current time"></span>
+        <a href="/admin/assistant" class="header-ai-btn">
+          <i data-lucide="sparkles"></i>
+          <span>AI Copilot</span>
+        </a>
+        <div class="header-pill">
+          <i data-lucide="user-circle"></i>
+          <span>Welcome, <strong>{{ session.user.name }}</strong></span>
+        </div>
       </div>
     </header>
     
@@ -115,7 +129,7 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% include '_chat_widget.html' %}
 <script>lucide.createIcons();</script>
 </body>
 </html>

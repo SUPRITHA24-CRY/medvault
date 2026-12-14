@@ -1,11 +1,20 @@
 {% extends "patient/base.html" %}
 {% block title %}My Appointments — Patient{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>📅 My Appointments</h1>
-  <a href="/patient/book" class="btn btn-primary">
-    <i data-lucide="plus"></i> Book Appointment
-  </a>
+<div class="breadcrumb page-fade">
+  <a href="/patient"><i data-lucide="home" style="width:13px;height:13px;"></i> Patient Portal</a>
+  <span>/ My Appointments</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="calendar" style="width:17px;height:17px;"></i> My Appointments
+  </h1>
+  <div class="section-head-actions">
+    <a href="/patient/book" class="btn btn-primary">
+      <i data-lucide="plus"></i> Book Appointment
+    </a>
+  </div>
 </div>
 
 <!-- Appointments Table -->

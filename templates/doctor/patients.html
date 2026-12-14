@@ -1,8 +1,15 @@
 {% extends "doctor/base.html" %}
 {% block title %}My Patients — Doctor{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>👤 My Patients</h1>
+<div class="breadcrumb page-fade">
+  <a href="/doctor"><i data-lucide="home" style="width:13px;height:13px;"></i> Doctor Portal</a>
+  <span>/ My Patients</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="users" style="width:17px;height:17px;"></i> My Patients
+  </h1>
 </div>
 
 <!-- Patients Directory -->
@@ -32,7 +39,10 @@
       <tr>
         <td><strong>#{{ p.patient_id }}</strong></td>
         <td>
-          <div style="font-weight: 600; color: var(--text-main);">{{ p.name }}</div>
+          <div class="user-cell">
+            <div class="user-cell-avatar">{{ p.name[0] if p.name else 'P' }}</div>
+            <div style="font-weight: 600; color: var(--text-main);">{{ p.name }}</div>
+          </div>
         </td>
         <td>{{ p.age }} yrs</td>
         <td>{{ p.gender }}</td>

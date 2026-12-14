@@ -1,11 +1,20 @@
 {% extends "admin/base.html" %}
 {% block title %}Billing — Admin{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>💳 Billing & Invoices</h1>
-  <a href="/admin/billing/add" class="btn btn-primary">
-    <i data-lucide="plus"></i> Add New Bill
-  </a>
+<div class="breadcrumb page-fade">
+  <a href="/admin"><i data-lucide="home" style="width:13px;height:13px;"></i> Admin</a>
+  <span>/ Billing</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="credit-card" style="width:17px;height:17px;"></i> Billing & Invoices
+  </h1>
+  <div class="section-head-actions">
+    <a href="/admin/billing/add" class="btn btn-primary">
+      <i data-lucide="plus"></i> Add New Bill
+    </a>
+  </div>
 </div>
 
 <!-- Revenue Metrics Grid -->
@@ -42,15 +51,15 @@
 </div>
 
 <!-- Filters Bar -->
-<div style="display: flex; gap: 8px; margin-bottom: 1.5rem; overflow-x: auto; padding-bottom: 4px;">
-  <a href="/admin/billing" class="btn btn-sm {% if paid == '' %}btn-primary{% else %}btn-secondary{% endif %}">
-    All Bills
+<div class="filter-bar">
+  <a href="/admin/billing" class="filter-pill {% if paid == '' %}active{% endif %}">
+    <i data-lucide="receipt"></i> All Bills
   </a>
-  <a href="/admin/billing?paid=1" class="btn btn-sm {% if paid == '1' %}btn-primary{% else %}btn-secondary{% endif %}">
-    🟢 Paid
+  <a href="/admin/billing?paid=1" class="filter-pill {% if paid == '1' %}active{% endif %}">
+    <i data-lucide="check-circle-2"></i> Paid
   </a>
-  <a href="/admin/billing?paid=0" class="btn btn-sm {% if paid == '0' %}btn-primary{% else %}btn-secondary{% endif %}">
-    🔴 Unpaid
+  <a href="/admin/billing?paid=0" class="filter-pill {% if paid == '0' %}active{% endif %}">
+    <i data-lucide="alert-circle"></i> Unpaid
   </a>
 </div>
 
@@ -93,9 +102,11 @@
         </td>
         <td>
           {% if not b.paid %}
-            <a href="/admin/billing/pay/{{ b.bill_id }}" class="btn btn-sm btn-success" onclick="return confirm('Mark this bill as Paid?')">
-              <i data-lucide="check" style="width: 12px; height: 12px; margin-right: 2px;"></i> Mark Paid
-            </a>
+            <div class="action-group">
+              <a href="/admin/billing/pay/{{ b.bill_id }}" class="action-btn-sm btn-success" title="Mark bill as paid" onclick="return confirm('Mark this bill as Paid?')">
+                <i data-lucide="check"></i>
+              </a>
+            </div>
           {% else %}
             <span style="font-size: 0.8rem; color: var(--text-muted);">No action</span>
           {% endif %}

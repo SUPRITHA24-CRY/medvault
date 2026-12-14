@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
   <!-- Load Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% block extra_css %}{% endblock %}
 </head>
 <body class="doctor-portal">
@@ -60,7 +61,7 @@
           <div class="user-name">{{ session.user.name }}</div>
           <div class="user-role">Medical Practitioner</div>
         </div>
-        <a href="/logout" class="btn-logout-sidebar" title="Logout">
+        <a href="/logout" class="btn-logout-sidebar" title="Logout" aria-label="Log out">
           <i data-lucide="log-out" style="width:16px; height:16px;"></i>
         </a>
       </div>
@@ -78,9 +79,16 @@
           <div class="page-title">{% block page_title %}Doctor Portal{% endblock %}</div>
         </div>
       </div>
-      <div class="header-pill">
-        <i data-lucide="stethoscope"></i>
-        <span>Dr. <strong>{{ session.user.name }}</strong></span>
+      <div class="header-right">
+        <span id="live-clock" aria-label="Current time"></span>
+        <button type="button" class="header-ai-btn" onclick="window.openAiChat && window.openAiChat()">
+          <i data-lucide="sparkles"></i>
+          <span>Ask AI</span>
+        </button>
+        <div class="header-pill">
+          <i data-lucide="stethoscope"></i>
+          <span>Dr. <strong>{{ session.user.name }}</strong></span>
+        </div>
       </div>
     </header>
     
@@ -103,7 +111,7 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% include '_chat_widget.html' %}
 <script>lucide.createIcons();</script>
 </body>
 </html>

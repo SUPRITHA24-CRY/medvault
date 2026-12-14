@@ -1,41 +1,34 @@
 {% extends "doctor/base.html" %}
 {% block title %}My Profile — Doctor{% endblock %}
+{% block page_title %}Doctor Profile{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>🪪 Doctor Profile</h1>
+<div class="breadcrumb page-fade">
+  <a href="/doctor"><i data-lucide="home" style="width:13px;height:13px;"></i> Doctor Portal</a>
+  <span>/ Profile</span>
 </div>
 
-<div class="card" style="max-width: 600px; margin: 0 auto; padding: 2.25rem;">
-  <div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-color);">
-    <div style="width: 80px; height: 80px; border-radius: 50%; background-color: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2.2rem; flex-shrink: 0; box-shadow: 0 4px 10px var(--primary-glow);">
-      👨‍⚕️
-    </div>
-    <div>
-      <h2 style="font-family: var(--font-heading); font-size: 1.5rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">
-        Dr. {{ doctor.name }}
-      </h2>
-      <span class="badge badge-purple" style="font-size: 0.8rem; padding: 0.3rem 0.75rem;">
-        {{ doctor.specialization or 'Medical Consultant' }}
-      </span>
-    </div>
+<div class="profile-card page-fade" style="max-width: 640px; margin: 0 auto;">
+  <div class="profile-card-header">
+    <div class="profile-avatar-large">{{ doctor.name[0] if doctor.name else 'D' }}</div>
+    <div class="profile-name">Dr. {{ doctor.name }}</div>
+    <div class="profile-role">{{ doctor.specialization or 'Medical Consultant' }} · {{ doctor.dept_name or 'General Medicine' }}</div>
   </div>
-  
-  {% set fields = [
-    ('🏥 Department', doctor.dept_name or 'General Medicine', 'building-2'), 
-    ('🪪 License Number', doctor.license_number or '—', 'shield-check'), 
-    ('📞 Contact Phone', doctor.phone or '—', 'phone'), 
-    ('✉️ Email Address', doctor.email or '—', 'mail'), 
-    ('📅 Available Days', doctor.available_days or 'Mon-Fri', 'calendar')
-  ] %}
-  
-  <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+
+  <div class="profile-card-body">
+    {% set fields = [
+      ('Department', doctor.dept_name or 'General Medicine', 'building-2'),
+      ('License Number', doctor.license_number or '—', 'shield-check'),
+      ('Contact Phone', doctor.phone or '—', 'phone'),
+      ('Email Address', doctor.email or '—', 'mail'),
+      ('Available Days', doctor.available_days or 'Mon-Fri', 'calendar')
+    ] %}
     {% for label, value, icon in fields %}
-    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; background-color: #f8fafc; border-radius: var(--radius-md); border: 1px solid var(--border-color); transition: background-color var(--transition-fast);">
-      <div style="display: flex; align-items: center; gap: 0.75rem; color: var(--text-muted); font-size: 0.9rem; font-weight: 500;">
-        <i data-lucide="{{ icon }}" style="width: 18px; height: 18px; color: var(--primary);"></i>
-        <span>{{ label }}</span>
+    <div class="profile-info-row">
+      <div class="profile-info-icon"><i data-lucide="{{ icon }}"></i></div>
+      <div style="flex:1; min-width:0;">
+        <div class="profile-info-key">{{ label }}</div>
+        <div class="profile-info-value">{{ value }}</div>
       </div>
-      <span style="font-weight: 600; color: var(--text-main); font-size: 0.95rem;">{{ value }}</span>
     </div>
     {% endfor %}
   </div>

@@ -1,8 +1,21 @@
 {% extends "admin/base.html" %}
 {% block title %}Reports — Admin{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>📊 Reports & Analytics</h1>
+<div class="breadcrumb page-fade">
+  <a href="/admin"><i data-lucide="home" style="width:13px;height:13px;"></i> Admin</a>
+  <span>/ Reports</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="bar-chart-3" style="width:17px;height:17px;"></i> Reports & Analytics
+  </h1>
+  <div class="section-head-actions">
+    <a href="/admin/assistant" class="btn btn-secondary btn-sm">
+      <i data-lucide="sparkles"></i> Ask AI Copilot
+    </a>
+  </div>
 </div>
 
 <div class="report-layout">
