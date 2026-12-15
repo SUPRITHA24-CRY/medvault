@@ -3,14 +3,25 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="theme-color" content="#0d9488"/>
+  <meta name="theme-color" content="#f3f6fb"/>
   <title>MedVault — Login</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/thread.css') }}"/>
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body class="auth-portal">
 <div class="auth-split">
   <section class="auth-hero">
+    <div class="auth-3d-scene" aria-hidden="true">
+      <div class="auth-3d-orbit">
+        <span class="auth-3d-ring"></span>
+        <span class="auth-3d-ring auth-3d-ring-vertical"></span>
+        <div class="auth-3d-card">
+          <span class="auth-3d-cross"></span>
+        </div>
+        <span class="auth-3d-satellite"></span>
+      </div>
+    </div>
     <div class="auth-shape auth-shape-1"></div>
     <div class="auth-shape auth-shape-2"></div>
     <div class="auth-hero-content">
@@ -18,7 +29,7 @@
         <div class="brand-mark"><i data-lucide="heart-pulse"></i></div>
         <span>Med<span style="color:#5eead4;">Vault</span></span>
       </div>
-      <h1>Healthcare management, simplified.</h1>
+      <h1>One patient.<br><em>One thread.</em></h1>
       <p class="lead">One secure portal for admins, doctors, and patients — appointments, records, and billing in one place.</p>
       <ul class="auth-features">
         <li>
@@ -134,5 +145,6 @@
   }
   lucide.createIcons();
 </script>
+<script src="{{ url_for('static', filename='js/thread.js') }}"></script>
 </body>
 </html>

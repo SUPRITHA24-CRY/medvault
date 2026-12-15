@@ -16,7 +16,7 @@ import os
 DB_CONFIG = {
     "host":     "localhost",
     "user":     "root",          # ← change if needed
-    "password": "supritha@1.23",              # ← change to your MySQL password
+    "password": os.environ.get("MYSQL_PASSWORD", ""),              # ← change to your MySQL password
     "database": "hospital_db"
 }
 

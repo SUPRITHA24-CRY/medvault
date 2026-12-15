@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="theme-color" content="#0ea5e9"/>
+  <meta name="theme-color" content="#f3f6fb"/>
   <title>{% block title %}Doctor — MedVault{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/thread.css') }}"/>
   <!-- Load Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   {% block extra_css %}{% endblock %}
@@ -103,7 +104,9 @@
   </div>
 </div>
 
+{% include '_chat_widget.html' %}
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script>lucide.createIcons();</script>
+<script src="{{ url_for('static', filename='js/thread.js') }}"></script>
 </body>
 </html>

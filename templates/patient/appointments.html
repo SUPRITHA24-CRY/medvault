@@ -29,6 +29,7 @@
         <th>Appt Time</th>
         <th>Status</th>
         <th>Notes</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody>
@@ -54,6 +55,13 @@
           {% endif %}
         </td>
         <td style="color: var(--text-muted); font-size: 0.85rem;">{{ a.notes or '—' }}</td>
+        <td>
+          {% if a.status == 'Scheduled' %}
+          <form method="POST" action="/patient/appointments/cancel/{{ a.appointment_id }}" onsubmit="return confirm('Cancel this appointment?')">
+            <button class="btn btn-sm btn-danger">Cancel</button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>

@@ -1,3 +1,13 @@
+## Run the web app (quickest way)
+
+1. Install Python 3 and MySQL 8, and make sure MySQL is running.
+2. Windows: double-click `run.bat`. Mac or Linux: `sh run.sh`.
+3. Type your MySQL password when asked. It is saved in `.env`, which Git ignores.
+
+The browser opens at http://127.0.0.1:5000. Demo logins: `admin` / `admin123`, `LIC-CARD-001` / `doctor123`, `arjun@email.com` / `patient123`.
+
+---
+
 # Hospital Management System — Python + MySQL
 
 A mini DBMS project built with Python 3 and MySQL.

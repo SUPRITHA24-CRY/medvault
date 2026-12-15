@@ -1,14 +1,15 @@
 USE hospital_db;
 
+-- Run once, after setup.sql (start.py does this for you)
 -- Add login fields to doctors
 ALTER TABLE doctors 
-  ADD COLUMN IF NOT EXISTS license_number VARCHAR(50) UNIQUE,
-  ADD COLUMN IF NOT EXISTS password VARCHAR(255) DEFAULT 'doctor123';
+  ADD COLUMN license_number VARCHAR(50) UNIQUE,
+  ADD COLUMN password VARCHAR(255) DEFAULT 'doctor123';
 
 -- Add login fields to patients  
 ALTER TABLE patients
-  ADD COLUMN IF NOT EXISTS email VARCHAR(100) UNIQUE,
-  ADD COLUMN IF NOT EXISTS password VARCHAR(255) DEFAULT 'patient123';
+  ADD COLUMN email VARCHAR(100) UNIQUE,
+  ADD COLUMN password VARCHAR(255) DEFAULT 'patient123';
 
 -- Update sample doctors with license numbers
 UPDATE doctors SET license_number='LIC-CARD-001', password='doctor123' WHERE doctor_id=1;

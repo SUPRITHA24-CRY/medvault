@@ -76,6 +76,9 @@
         <td>
           {% if a.status == 'Scheduled' %}
             <div style="display: flex; gap: 6px;">
+              <a href="/doctor/appointments/{{ a.appointment_id }}/record" class="btn btn-sm btn-primary">
+                Write record
+              </a>
               <a href="/doctor/appointments/update/{{ a.appointment_id }}/Completed" class="btn btn-sm btn-success">
                 Done
               </a>
