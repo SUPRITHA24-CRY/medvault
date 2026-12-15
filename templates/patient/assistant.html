@@ -2,94 +2,682 @@
 {% block title %}AI Assistant — MedVault{% endblock %}
 {% block page_title %}AI Assistant{% endblock %}
 {% block content %}
+
 <style>
-  .pa-wrap { display: flex; flex-direction: column; height: calc(100vh - 170px); min-height: 480px; }
-  .pa-log { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .75rem;
-    background: rgba(255,255,255,.9); border: 1px solid rgba(148,163,184,.22); border-radius: var(--radius-md, 12px); }
-  .pa-msg { max-width: 78%; padding: .7rem .9rem; border-radius: 12px; font-size: .92rem; line-height: 1.5; white-space: pre-wrap; }
-  .pa-msg.user { align-self: flex-end; background: var(--primary-light, #e0e7ff); color: var(--text-main, #1e293b); }
-  .pa-msg.bot { align-self: flex-start; background: #f1f5f9; color: var(--text-main, #1e293b); }
-  .pa-msg.emergency { align-self: stretch; max-width: 100%; background: #fee2e2; color: #991b1b; font-weight: 600; }
-  .pa-msg.err { align-self: flex-start; background: #fff7ed; color: #9a3412; }
-  .pa-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
-  .pa-chip { border: 1px solid rgba(99,102,241,.35); background: #fff; color: var(--primary, #6366f1); border-radius: 999px;
-    padding: .35rem .8rem; font-size: .82rem; cursor: pointer; font-weight: 600; }
-  .pa-chip:hover { background: var(--primary-light, #e0e7ff); }
-  .pa-form { display: flex; gap: .5rem; margin-top: .75rem; }
-  .pa-form input { flex: 1; padding: .7rem .9rem; border: 1px solid #cbd5e1; border-radius: 10px; font-size: .95rem; }
-  .pa-form button { padding: .7rem 1.2rem; border: none; border-radius: 10px; background: var(--primary, #6366f1); color: #fff; font-weight: 700; cursor: pointer; }
-  .pa-form button:disabled { opacity: .6; cursor: wait; }
-  .pa-note { font-size: .75rem; color: var(--text-muted, #64748b); margin-top: .5rem; }
+  /* ── AI Assistant Page Layout ── */
+  .ai-layout {
+    display: flex;
+    height: calc(100vh - 160px);
+    max-height: calc(100vh - 160px);
+    gap: 0;
+    margin-top: 0;
+  }
+
+  /* ── Conversation Sidebar ── */
+  .ai-sidebar {
+    width: 320px;
+    border-right: 1px solid var(--border-color);
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ai-sidebar-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+    background: rgba(255,255,255,0.6);
+  }
+
+  .ai-sidebar-header h2 {
+    font-size: 1rem;
+    font-weight: 800;
+    margin: 0 0 0.25rem;
+    letter-spacing: -0.02em;
+  }
+  .ai-sidebar-header p {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .ai-new-chat {
+    width: 100%;
+    padding: 0.6rem 1.25rem;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--primary);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ai-new-chat:hover {
+    background: var(--primary-light);
+    color: var(--primary-accent);
+  }
+  .ai-new-chat svg { width: 16px; height: 16px; }
+
+  .ai-conversations {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 0;
+  }
+
+  .ai-conv-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 1.25rem;
+    cursor: pointer;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    margin: 0.25rem 1rem;
+    transition: all var(--transition-fast);
+    border-left: 3px solid transparent;
+  }
+  .ai-conv-item:hover {
+    background: rgba(99,102,241,0.08);
+    border-left-color: var(--primary);
+  }
+  .ai-conv-item.active {
+    background: var(--primary-light);
+    border-left-color: var(--primary);
+  }
+  .ai-conv-item.active .ai-conv-title { color: var(--primary); font-weight: 700; }
+  .ai-conv-avatar {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--primary-gradient);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.9rem; flex-shrink: 0;
+  }
+  .ai-conv-info { flex: 1; min-width: 0; }
+  .ai-conv-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 0.15rem;
+  }
+  .ai-conv-time {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .ai-no-conv {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    padding: 2rem;
+  }
+
+  /* ── Main Chat Area ── */
+  .ai-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-app);
+    min-width: 0;
+  }
+
+  .ai-chat-header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .ai-chat-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .ai-chat-avatar {
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    background: var(--primary-gradient);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1rem;
+  }
+  .ai-chat-texts h3 {
+    font-size: 1rem;
+    font-weight: 800;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .ai-chat-texts p {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .ai-chat-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .ai-btn-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: #fff;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all var(--transition-fast);
+  }
+  .ai-btn-icon:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    box-shadow: 0 0 0 4px var(--primary-glow);
+  }
+  .ai-btn-icon svg { width: 16px; height: 16px; }
+
+  /* ── Messages ── */
+  .ai-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .ai-msg {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: 70%;
+    animation: messageSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .ai-msg.user {
+    flex-direction: row-reverse;
+    align-self: flex-end;
+  }
+
+  .ai-msg.bot {
+    align-self: flex-start;
+  }
+
+  .ai-msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.85rem; flex-shrink: 0;
+  }
+  .ai-msg.user .ai-msg-avatar {
+    background: var(--primary-gradient);
+    color: #fff;
+  }
+  .ai-msg.bot .ai-msg-avatar {
+    background: #f1f5f9;
+    color: var(--primary);
+  }
+
+  .ai-msg-content {
+    padding: 0.75rem 1rem;
+    border-radius: 14px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    position: relative;
+  }
+
+  .ai-msg.user .ai-msg-content {
+    background: var(--primary-gradient);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 4px 14px var(--primary-glow);
+  }
+
+  .ai-msg.bot .ai-msg-content {
+    background: #fff;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-bottom-left-radius: 4px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .ai-msg-content b { color: inherit; }
+  .ai-msg.user .ai-msg-content b { color: #fff; }
+
+  /* ── Typing indicator ── */
+  .ai-typing {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-radius: 14px;
+    background: #f1f5f9;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-style: italic;
+    max-width: fit-content;
+    align-self: flex-start;
+    animation: messageSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .ai-typing-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #64748b;
+    animation: typingBounce 1.4s ease-in-out infinite both;
+  }
+  .ai-typing-dot:nth-child(1) { animation-delay: 0s; }
+  .ai-typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .ai-typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  /* ── Input ── */
+  .ai-input-area {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border-color);
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(12px);
+    flex-shrink: 0;
+  }
+
+  .ai-input-wrap {
+    display: flex;
+    gap: 0.75rem;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  .ai-input-wrap input {
+    flex: 1;
+    padding: 0.8rem 1.2rem;
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-size: 0.95rem;
+    outline: none;
+    background: #fff;
+    transition: all var(--transition-fast);
+  }
+  .ai-input-wrap input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px var(--primary-glow);
+  }
+  .ai-input-wrap input:disabled {
+    background: #f1f5f9;
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  .ai-send-btn {
+    padding: 0.8rem 1.5rem;
+    border: none;
+    border-radius: var(--radius-md);
+    background: var(--primary-gradient);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+  }
+  .ai-send-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 4px var(--primary-glow);
+  }
+  .ai-send-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* ── Follow-up Suggestions ── */
+  .ai-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background: rgba(255,255,255,0.6);
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+  .ai-suggestion-chip {
+    padding: 0.5rem 0.9rem;
+    border: 1.5px solid var(--border-color);
+    border-radius: 99px;
+    background: #fff;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+  }
+  .ai-suggestion-chip:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-light);
+    transform: translateY(-1px);
+  }
+  .ai-suggestion-chip svg { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -1px; }
+
+  /* ── Empty State ── */
+  .ai-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--text-muted);
+    padding: 3rem;
+  }
+  .ai-empty svg { width: 80px; height: 80px; color: #cbd5e1; opacity: 0.4; margin-bottom: 1.5rem; }
+  .ai-empty h3 { font-size: 1.25rem; font-weight: 800; color: var(--text-main); margin: 0 0 0.5rem; }
+  .ai-empty p { font-size: 0.9rem; margin: 0 0 1.5rem; line-height: 1.6; }
+
+  /* ── Markdown helpers ── */
+  .ai-msg-content ul { margin: 0.5rem 0; padding-left: 1.2rem; }
+  .ai-msg-content li { margin-bottom: 0.25rem; }
+  .ai-msg-content b { font-weight: 800; }
+  .ai-msg.user .ai-msg-content ul,
+  .ai-msg.user .ai-msg-content li { color: #fff; }
+
+  /* Mobile */
+  @media (max-width: 900px) {
+    .ai-sidebar { display: none; }
+    .ai-layout { height: calc(100vh - 140px); }
+    .ai-messages { padding: 1rem; }
+    .ai-msg { max-width: 85%; }
+    .ai-input-wrap input { font-size: 0.9rem; }
+  }
 </style>
 
-<div class="page-header">
-  <h1>🤖 MedVault AI Assistant</h1>
-</div>
+<div class="ai-layout">
+  <!-- Conversation Sidebar -->
+  <aside class="ai-sidebar">
+    <div class="ai-sidebar-header">
+      <h2>MedVault Assistant</h2>
+      <p>Your personal health companion</p>
+    </div>
+    <button type="button" class="ai-new-chat" id="aiNewChat" title="New conversation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      New chat
+    </button>
+    <div class="ai-conversations" id="aiConversations">
+      <div class="ai-no-conv">No conversations yet</div>
+    </div>
+  </aside>
 
-<div class="pa-chips">
-  <button type="button" class="pa-chip" data-q="What are my upcoming appointments?">My appointments</button>
-  <button type="button" class="pa-chip" data-q="Do I have any unpaid bills?">My bills</button>
-  <button type="button" class="pa-chip" data-q="Summarise my recent medical records.">My records</button>
-  <button type="button" class="pa-chip" data-q="How do I book a new appointment?">How to book</button>
-</div>
+  <!-- Main Chat -->
+  <div class="ai-main">
+    <div class="ai-chat-header">
+      <div class="ai-chat-info">
+        <div class="ai-chat-avatar">MV</div>
+        <div class="ai-chat-texts">
+          <h3 id="aiChatTitle">New Conversation</h3>
+          <p id="aiChatSubtitle">Ask about your appointments, bills, or records</p>
+        </div>
+      </div>
+      <div class="ai-chat-actions">
+        <button type="button" class="ai-btn-icon" id="aiClearChat" title="Clear conversation" aria-label="Clear conversation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </button>
+      </div>
+    </div>
 
-<div class="pa-wrap">
-  <div class="pa-log" id="paLog">
-    <div class="pa-msg bot">Hello {{ session.user.name }}! I can help with your appointments, bills, and medical records. For anything medical, I'll point you to your doctor.</div>
+    <div class="ai-messages" id="aiMessages">
+      <div class="ai-msg bot">
+        <div class="ai-msg-avatar">MV</div>
+        <div class="ai-msg-content">
+          Hello <strong id="aiWelcomeName">{{ session.user.name }}</strong>! I'm your MedVault Assistant. I can help with your appointments, bills, medical records, and more. What would you like to know?
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-suggestions" id="aiSuggestions">
+      <button type="button" class="ai-suggestion-chip" data-q="What are my upcoming appointments?">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        My appointments
+      </button>
+      <button type="button" class="ai-suggestion-chip" data-q="Do I have any unpaid bills?">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2" acrobat="false"></rect><line x1="1" y1="10" x2="7" y2="10"></line><line x1="9" y1="21" x2="9" y2="23"></line><line x1="15" y1="21" x2="15" y2="23"></line><line x1="17" y1="21" x2="17" y2="23"></line><polyline points="10 10 15 15 21 9"></polyline></svg>
+        My bills
+      </button>
+      <button type="button" class="ai-suggestion-chip" data-q="Summarise my recent medical records.">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        My records
+      </button>
+      <button type="button" class="ai-suggestion-chip" data-q="How do I book a new appointment?">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M19 14l-6 6m0 0l-6-6m6 6V4"></path></svg>
+        How to book
+      </button>
+    </div>
+
+    <div class="ai-input-area">
+      <div class="ai-input-wrap">
+        <input type="text" id="aiInput" maxlength="1000" placeholder="Ask about your appointments, bills, or records…" autocomplete="off" />
+        <button type="button" class="ai-send-btn" id="aiSendBtn">Send</button>
+      </div>
+    </div>
   </div>
-  <form class="pa-form" id="paForm">
-    <input type="text" id="paInput" maxlength="1000" placeholder="Ask about your appointments, bills, or records..." autocomplete="off" required/>
-    <button type="submit" id="paSend">Send</button>
-  </form>
-  <div class="pa-note">AI answers are informational and may be incomplete. They do not replace advice from your doctor. In an emergency, call 112 immediately.</div>
 </div>
 
 <script>
 (function () {
-  const log = document.getElementById('paLog');
-  const form = document.getElementById('paForm');
-  const input = document.getElementById('paInput');
-  const send = document.getElementById('paSend');
+  const messagesEl = document.getElementById('aiMessages');
+  const inputEl = document.getElementById('aiInput');
+  const sendBtn = document.getElementById('aiSendBtn');
+  const suggestionsEl = document.getElementById('aiSuggestions');
+  const welcomeNameEl = document.getElementById('aiWelcomeName');
+  const clearBtn = document.getElementById('aiClearChat');
+  const newChatBtn = document.getElementById('aiNewChat');
+  const conversationsEl = document.getElementById('aiConversations');
 
-  function addMsg(text, cls) {
-    const div = document.createElement('div');
-    div.className = 'pa-msg ' + cls;
-    div.textContent = text;
-    log.appendChild(div);
-    log.scrollTop = log.scrollHeight;
+  let isStreaming = false;
+  let currentBotDiv = null;
+  let currentBotContent = null;
+  let conversationId = null;
+
+  function scrollBottom() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
-  async function ask(message) {
-    addMsg(message, 'user');
-    send.disabled = true;
+  function addUserMsg(text) {
+    const div = document.createElement('div');
+    div.className = 'ai-msg user';
+    div.innerHTML = '<div class="ai-msg-avatar">U</div><div class="ai-msg-content"></div>';
+    div.querySelector('.ai-msg-content').textContent = text;
+    messagesEl.appendChild(div);
+    scrollBottom();
+  }
+
+  function addBotMsg() {
+    const div = document.createElement('div');
+    div.className = 'ai-msg bot animate-in';
+    div.innerHTML = '<div class="ai-msg-avatar">MV</div><div class="ai-msg-content"></div>';
+    messagesEl.appendChild(div);
+    scrollBottom();
+    currentBotDiv = div;
+    currentBotContent = div.querySelector('.ai-msg-content');
+    currentBotContent.textContent = '';
+    return div;
+  }
+
+  function appendBotText(chunk) {
+    if (!currentBotContent) return;
+    currentBotContent.textContent += chunk;
+    scrollBottom();
+  }
+
+  function finishBotMsg() {
+    isStreaming = false;
+    currentBotDiv = null;
+    currentBotContent = null;
+    inputEl.disabled = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+    scrollBottom();
+    renderSuggestions([]);
+  }
+
+  function showTyping() {
+    const typing = document.createElement('div');
+    typing.className = 'ai-typing';
+    typing.id = 'aiTyping';
+    typing.innerHTML = '<span class="ai-typing-dot"></span><span class="ai-typing-dot"></span><span class="ai-typing-dot"></span>';
+    messagesEl.appendChild(typing);
+    scrollBottom();
+  }
+
+  function hideTyping() {
+    const t = document.getElementById('aiTyping');
+    if (t) t.remove();
+  }
+
+  function renderSuggestions(suggestions) {
+    suggestionsEl.innerHTML = '';
+    const defaultSuggestions = [
+      { q: "What are my upcoming appointments?", label: "My appointments", icon: "calendar" },
+      { q: "Do I have any unpaid bills?", label: "My bills", icon: "credit-card" },
+      { q: "Summarise my recent medical records.", label: "My records", icon: "file-text" },
+      { q: "How do I book a new appointment?", label: "How to book", icon: "plus-circle" },
+    ];
+    const list = suggestions.length ? suggestions : defaultSuggestions;
+    list.forEach(s => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ai-suggestion-chip';
+      chip.dataset.q = s.q || s.label;
+      chip.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${s.icon === 'calendar' ? 'M3 4v16m18-8V4m0 0l-6 6m6-6l6 6' : s.icon === 'credit-card' ? 'M1 4l2.28.99c.76.34 1.23 1.19 1.23 2.21v7.52c0 1.02-.47 1.87-1.23 2.21L1 20' : s.icon === 'file-text' ? 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' : 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5'}" stroke-linecap="round" stroke-linejoin="round"></path></svg>` + (s.label || s.q);
+      chip.addEventListener('click', () => sendMessage(chip.dataset.q));
+      suggestionsEl.appendChild(chip);
+    });
+  }
+
+  async function sendMessage(text) {
+    if (!text || isStreaming) return;
+    text = text.trim();
+    if (!text) return;
+
+    addUserMsg(text);
+    inputEl.value = '';
+    inputEl.disabled = true;
+    sendBtn.disabled = true;
+    isStreaming = true;
+    hideTyping();
+    renderSuggestions([]);
+
+    addBotMsg();
+    showTyping();
+
+    const history = [];
+    document.querySelectorAll('#aiMessages .ai-msg').forEach(el => {
+      const role = el.classList.contains('user') ? 'user' : 'assistant';
+      const content = el.querySelector('.ai-msg-content').textContent;
+      if (content) history.push({ role, content });
+    });
+
     try {
-      const res = await fetch('/api/patient/chat', {
+      const res = await fetch('/api/patient/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: message })
+        body: JSON.stringify({ message: text, history: history.slice(-8) }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) addMsg(data.reply, data.emergency ? 'emergency' : 'bot');
-      else addMsg(data.error || 'Something went wrong. Please try again.', 'err');
-    } catch (e) {
-      addMsg('Could not reach the assistant. Please check your connection and try again.', 'err');
-    } finally {
-      send.disabled = false;
-      input.focus();
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+
+      hideTyping();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunkText = decoder.decode(value, { stream: true });
+        const lines = chunkText.split('\n');
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.type === 'token') {
+              appendBotText(parsed.text);
+            } else if (parsed.type === 'emergency') {
+              if (currentBotContent) currentBotContent.textContent = parsed.text;
+              renderSuggestions(parsed.suggestions || []);
+              finishBotMsg();
+              return;
+            } else if (parsed.type === 'suggestions') {
+              renderSuggestions(parsed.text || []);
+            } else if (parsed.type === 'error') {
+              if (currentBotContent) currentBotContent.textContent = 'Error: ' + parsed.text;
+              renderSuggestions([]);
+              finishBotMsg();
+              return;
+            }
+          } catch (e) {
+            // ignore malformed lines
+          }
+        }
+      }
+
+      finishBotMsg();
+    } catch (err) {
+      hideTyping();
+      if (currentBotContent) currentBotContent.textContent = 'Could not reach the assistant. Please check your connection and try again.';
+      renderSuggestions([]);
+      finishBotMsg();
     }
   }
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const message = input.value.trim();
-    if (!message) return;
-    input.value = '';
-    ask(message);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(inputEl.value);
+    }
   });
 
-  document.querySelectorAll('.pa-chip').forEach(btn => {
-    btn.addEventListener('click', () => ask(btn.dataset.q));
+  sendBtn.addEventListener('click', () => sendMessage(inputEl.value));
+
+  document.querySelectorAll('.ai-suggestion-chip').forEach(chip => {
+    chip.addEventListener('click', () => sendMessage(chip.dataset.q));
   });
+
+  clearBtn.addEventListener('click', () => {
+    messagesEl.innerHTML = '';
+    const welcome = document.createElement('div');
+    welcome.className = 'ai-msg bot animate-in';
+    welcome.innerHTML = '<div class="ai-msg-avatar">MV</div><div class="ai-msg-content">Hello <strong>' + (welcomeNameEl ? welcomeNameEl.textContent : 'there') + '</strong>! How can I help you today?</div>';
+    messagesEl.appendChild(welcome);
+    scrollBottom();
+    renderSuggestions([]);
+  });
+
+  newChatBtn.addEventListener('click', () => {
+    messagesEl.innerHTML = '';
+    const welcome = document.createElement('div');
+    welcome.className = 'ai-msg bot animate-in';
+    welcome.innerHTML = '<div class="ai-msg-avatar">MV</div><div class="ai-msg-content">Hello <strong>' + (welcomeNameEl ? welcomeNameEl.textContent : 'there') + '</strong>! How can I help you today?</div>';
+    messagesEl.appendChild(welcome);
+    scrollBottom();
+    renderSuggestions([]);
+  });
+
+  // Init
+  welcomeNameEl.textContent = '{{ session.user.name }}';
+  renderSuggestions([]);
+  scrollBottom();
 })();
 </script>
+
 {% endblock %}

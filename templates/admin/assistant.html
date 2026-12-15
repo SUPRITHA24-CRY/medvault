@@ -1,0 +1,246 @@
+{% extends "admin/base.html" %}
+{% block title %}AI Operations Assistant — Admin{% endblock %}
+{% block page_title %}AI Assistant{% endblock %}
+{% block content %}
+<div class="breadcrumb page-fade">
+  <a href="/admin"><i data-lucide="home" style="width:13px;height:13px;"></i> Admin</a>
+  <span>/ AI Assistant</span>
+</div>
+
+<div class="assistant-shell page-fade">
+  <!-- Left Hospital Snapshot Sidebar -->
+  <aside class="assistant-sidebar">
+    <div class="assistant-snapshot">
+      <div class="assistant-snapshot-head">
+        <div class="assistant-avatar"><i data-lucide="sparkles"></i></div>
+        <div>
+          <div style="font-weight:800; font-size:1rem; color:var(--text-main);">Admin AI Copilot</div>
+          <span class="assistant-status-dot">Live Database Grounded</span>
+        </div>
+      </div>
+      <p style="font-size:0.8rem; color:var(--text-muted); line-height:1.5; margin-bottom:0.9rem;">
+        Query patients, unpaid bills, blood groups, appointments, and doctor workloads in plain English.
+      </p>
+      <div class="assistant-kpi-list">
+        <div class="assistant-kpi">
+          <div class="assistant-kpi-val">{{ stats.patients_count }}</div>
+          <div class="assistant-kpi-lbl">Patients</div>
+        </div>
+        <div class="assistant-kpi">
+          <div class="assistant-kpi-val">{{ stats.doctors_count }}</div>
+          <div class="assistant-kpi-lbl">Doctors</div>
+        </div>
+        <div class="assistant-kpi">
+          <div class="assistant-kpi-val">{{ stats.scheduled_appts }}</div>
+          <div class="assistant-kpi-lbl">Scheduled</div>
+        </div>
+        <div class="assistant-kpi">
+          <div class="assistant-kpi-val">₹{{ "%.0f"|format(stats.pending_revenue) }}</div>
+          <div class="assistant-kpi-lbl">Pending Dues</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="assistant-prompts-card">
+      <div class="assistant-prompts-title"><i data-lucide="zap"></i> Admin Quick Queries</div>
+      <button type="button" class="assistant-prompt-btn" data-q="Give me a hospital summary">
+        <span>Hospital KPI summary</span>
+        <i data-lucide="chevron-right"></i>
+      </button>
+      <button type="button" class="assistant-prompt-btn" data-q="Show recent patients">
+        <span>Recent patients overview</span>
+        <i data-lucide="chevron-right"></i>
+      </button>
+      <button type="button" class="assistant-prompt-btn" data-q="Which patients have unpaid bills?">
+        <span>Patients with unpaid bills</span>
+        <i data-lucide="chevron-right"></i>
+      </button>
+      <button type="button" class="assistant-prompt-btn" data-q="Show blood group breakdown">
+        <span>Blood group distribution</span>
+        <i data-lucide="chevron-right"></i>
+      </button>
+      <button type="button" class="assistant-prompt-btn" data-q="Show today's appointments">
+        <span>Today's appointments</span>
+        <i data-lucide="chevron-right"></i>
+      </button>
+      <button type="button" class="assistant-prompt-btn" data-q="Show doctor workload and directory">
+        <span>Doctors & workload</span>
+        <i data-lucide="chevron-right"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Right Conversation Workspace -->
+  <section class="assistant-chat-card">
+    <div class="assistant-chat-top">
+      <div style="display:flex; align-items:center; gap:0.65rem;">
+        <div class="avatar" style="width:36px; height:36px;"><i data-lucide="bot"></i></div>
+        <div>
+          <div style="font-weight:800; font-size:0.95rem;">Hospital & Patient Operations AI</div>
+          <div style="font-size:0.75rem; color:var(--text-muted);">Try: "Find patient Arjun", "Patient #1", or "O+ blood group"</div>
+        </div>
+      </div>
+      <button type="button" id="aaClear" class="btn btn-sm btn-secondary">
+        <i data-lucide="rotate-ccw"></i> Clear Chat
+      </button>
+    </div>
+
+    <div class="assistant-log" id="aaLog"></div>
+    <div class="assistant-suggestions" id="aaSuggestions"></div>
+
+    <form class="assistant-form" id="aaForm">
+      <input type="text" id="aaInput" maxlength="1000" placeholder="Ask about a patient, unpaid invoices, doctors, or today's schedule..." autocomplete="off" required/>
+      <button type="submit" id="aaSend" class="btn btn-primary">
+        <i data-lucide="send"></i> Ask
+      </button>
+    </form>
+    <div class="assistant-note">
+      Answers are generated directly from live MedVault database records for administrative decision support.
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var storageKey = 'medvault_admin_assistant';
+  var log = document.getElementById('aaLog');
+  var form = document.getElementById('aaForm');
+  var input = document.getElementById('aaInput');
+  var send = document.getElementById('aaSend');
+  var clearBtn = document.getElementById('aaClear');
+  var suggWrap = document.getElementById('aaSuggestions');
+
+  var greeting = 'Hello **Administrator**! I can look up **patient profiles & records**, list **unpaid bills**, check **blood groups**, summarize **appointments**, and report **doctor workloads**.\n\nTry typing a patient name (e.g. *\"Find patient Arjun\"*) or click any quick query on the left.';
+  var defaultChips = ['Show recent patients', 'Who has unpaid bills?', 'Give me a hospital summary', 'Doctor workload'];
+  var history = [];
+  try {
+    history = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+    if (!Array.isArray(history)) history = [];
+  } catch (e) { history = []; }
+
+  function saveHistory() {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-20))); } catch (e) {}
+  }
+
+  function addMsg(text, cls) {
+    var div = document.createElement('div');
+    div.className = 'assistant-msg ' + cls;
+    if (cls === 'user' || cls === 'err') div.textContent = text;
+    else div.innerHTML = window.renderAiMarkdown ? window.renderAiMarkdown(text) : text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function renderSuggestions(items) {
+    suggWrap.innerHTML = '';
+    (items || defaultChips).forEach(function (q) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'assistant-chip';
+      b.textContent = q;
+      b.addEventListener('click', function () { ask(q); });
+      suggWrap.appendChild(b);
+    });
+  }
+
+  function renderInitial() {
+    log.innerHTML = '';
+    addMsg(greeting, 'bot');
+    history.forEach(function (m) {
+      addMsg(m.content, m.role === 'user' ? 'user' : 'bot');
+    });
+    renderSuggestions(defaultChips);
+  }
+
+  function showTyping() {
+    var t = document.createElement('div');
+    t.className = 'typing';
+    t.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+    log.appendChild(t);
+    log.scrollTop = log.scrollHeight;
+    return t;
+  }
+
+  async function ask(message) {
+    addMsg(message, 'user');
+    history.push({ role: 'user', content: message });
+    saveHistory();
+    send.disabled = true;
+    var typingEl = showTyping();
+    var fullReply = '';
+    try {
+      var res = await fetch('/api/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: message, history: history.slice(-8) })
+      });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      var suggestions = [];
+      var botDiv = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunkText = decoder.decode(value, { stream: true });
+        const lines = chunkText.split('\n');
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const parsed = JSON.parse(line.slice(6));
+            if (parsed.type === 'token') {
+              fullReply += parsed.text;
+              if (!botDiv) {
+                botDiv = document.createElement('div');
+                botDiv.className = 'assistant-msg bot';
+                log.appendChild(botDiv);
+              }
+              botDiv.textContent = fullReply;
+              log.scrollTop = log.scrollHeight;
+            } else if (parsed.type === 'suggestions') {
+              suggestions = parsed.text || [];
+            } else if (parsed.type === 'error') {
+              addMsg(parsed.text || 'Something went wrong.', 'err');
+            }
+          } catch (e) {}
+        }
+      }
+      typingEl.remove();
+      if (!botDiv && !fullReply) addMsg('No response received.', 'err');
+      if (fullReply) {
+        history.push({ role: 'assistant', content: fullReply });
+        saveHistory();
+      }
+      if (suggestions.length) {
+        renderSuggestions(suggestions);
+      }
+    } catch (e) {
+      typingEl.remove();
+      addMsg('Could not reach the assistant. Please try again.', 'err');
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var message = input.value.trim();
+    if (!message) return;
+    input.value = '';
+    ask(message);
+  });
+
+  clearBtn.addEventListener('click', function () {
+    history = [];
+    saveHistory();
+    renderInitial();
+  });
+
+  document.querySelectorAll('.assistant-prompt-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { ask(btn.dataset.q); });
+  });
+
+  renderInitial();
+})();
+</script>
+{% endblock %}

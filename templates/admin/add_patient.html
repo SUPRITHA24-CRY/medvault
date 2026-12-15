@@ -1,11 +1,23 @@
 {% extends "admin/base.html" %}
 {% block title %}Add Patient — Admin{% endblock %}
+{% block page_title %}Add Patient{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>➕ Add Patient</h1>
-  <a href="/admin/patients" class="btn btn-secondary">
-    <i data-lucide="arrow-left"></i> Back to List
-  </a>
+<div class="breadcrumb page-fade">
+  <a href="/admin"><i data-lucide="home" style="width:13px;height:13px;"></i> Admin</a>
+  <span>/</span>
+  <a href="/admin/patients">Patients</a>
+  <span>/ Add Patient</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="user-plus" style="width:17px;height:17px;"></i> Add New Patient
+  </h1>
+  <div class="section-head-actions">
+    <a href="/admin/patients" class="btn btn-secondary btn-sm">
+      <i data-lucide="arrow-left"></i> Back to List
+    </a>
+  </div>
 </div>
 
 <div class="card" style="max-width: 680px; margin: 0 auto;">

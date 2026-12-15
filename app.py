@@ -1,21 +1,11 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, Response, stream_with_context
 import mysql.connector
 from datetime import date, datetime
 import functools
 import os
-from ai_layer import get_ai_service, AIError, is_emergency
-
-# Read local settings from .env (never commit that file)
-_env = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-if os.path.exists(_env):
-    with open(_env, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-
-STATUSES = ("Scheduled", "Completed", "Cancelled")
+import re
+import json
+from ai_layer import get_ai_service, AIError, is_emergency, suggest_followups
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "hospital_secret_key_2025")
@@ -480,107 +470,375 @@ def patient_book():
     cur.close(); conn.close()
     return render_template("patient/book.html", doctors=doctors)
 
-# ── CANCEL, PRESCRIBE, PRINT ──────────────────────────
-@app.route("/patient/appointments/cancel/<int:aid>", methods=["POST"])
-@login_required("patient")
-def patient_cancel(aid):
-    conn = db(); cur = conn.cursor()
-    cur.execute("UPDATE appointments SET status='Cancelled' WHERE appointment_id=%s AND patient_id=%s AND status='Scheduled'",
-                (aid, session["user"]["id"]))
-    changed = cur.rowcount
-    conn.commit(); cur.close(); conn.close()
-    flash("Appointment cancelled." if changed else "That appointment could not be cancelled.",
-          "info" if changed else "error")
-    return redirect(url_for("patient_appointments"))
+# ── AI CONTEXT BUILDERS & ASSISTANTS ──────────────────
+_SEARCH_STOPWORDS = {
+    "a", "about", "all", "an", "and", "are", "bill", "bills", "blood", "check", "count",
+    "detail", "details", "do", "doctor", "doctors", "find", "for", "from", "give", "group",
+    "has", "have", "how", "i", "id", "in", "info", "information", "is", "list", "look",
+    "lookup", "many", "me", "my", "of", "on", "patient", "patients", "pending", "recent",
+    "record", "records", "search", "show", "stat", "stats", "summary", "tell", "the", "this",
+    "to", "total", "unpaid", "what", "which", "who", "with",
+}
 
-@app.route("/doctor/appointments/<int:aid>/record", methods=["GET","POST"])
-@login_required("doctor")
-def doctor_add_record(aid):
-    did = session["user"]["id"]
-    conn = db(); cur = conn.cursor(dictionary=True)
-    cur.execute("""SELECT a.*, p.name AS patient, p.age, p.blood_group FROM appointments a
-                   JOIN patients p ON a.patient_id=p.patient_id
-                   WHERE a.appointment_id=%s AND a.doctor_id=%s AND a.status='Scheduled'""", (aid, did))
-    appt = cur.fetchone()
-    if not appt:
-        cur.close(); conn.close()
-        flash("Only your scheduled appointments can get a new record.", "error")
-        return redirect(url_for("doctor_appointments"))
-    if request.method == "POST":
-        diagnosis = request.form.get("diagnosis", "").strip()
-        if diagnosis:
-            cur.execute("UPDATE appointments SET status='Completed' WHERE appointment_id=%s AND status='Scheduled'", (aid,))
-            if cur.rowcount:   # guards against a double submit
-                cur.execute("INSERT INTO medical_records (patient_id,doctor_id,diagnosis,treatment,prescription,record_date) VALUES (%s,%s,%s,%s,%s,%s)",
-                    (appt["patient_id"], did, diagnosis, request.form.get("treatment", "").strip(),
-                     request.form.get("prescription", "").strip(), date.today()))
-            conn.commit(); cur.close(); conn.close()
-            flash("Record saved and appointment completed.", "success")
-            return redirect(url_for("doctor_appointments"))
-        flash("Diagnosis is required.", "error")
-    cur.close(); conn.close()
-    return render_template("doctor/add_record.html", appt=appt)
 
-@app.route("/patient/records/<int:rid>")
-@login_required("patient")
-def patient_prescription(rid):
-    conn = db(); cur = conn.cursor(dictionary=True)
-    cur.execute("""SELECT r.*, d.name AS doctor, d.specialization, p.name AS patient, p.age, p.gender
-                   FROM medical_records r JOIN doctors d ON r.doctor_id=d.doctor_id
-                   JOIN patients p ON r.patient_id=p.patient_id
-                   WHERE r.record_id=%s AND r.patient_id=%s""", (rid, session["user"]["id"]))
-    r = cur.fetchone()
-    cur.close(); conn.close()
-    if not r:
-        abort(404)
-    fields = [("Patient", f"{r['patient']}, {r['age']}, {r['gender']}"), ("Doctor", f"{r['doctor']} ({r['specialization']})"),
-              ("Date", r["record_date"]), ("Diagnosis", r["diagnosis"]), ("Treatment", r["treatment"]),
-              ("Prescription", r["prescription"])]
-    return render_template("patient/document.html", title=f"Prescription #{rid}", fields=fields,
-                           back=url_for("patient_records"))
+def _sanitize_history(raw_history):
+    if not isinstance(raw_history, list):
+        return []
+    cleaned = []
+    for item in raw_history[-8:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = str(item.get("content") or "").strip()
+        if role in ("user", "assistant") and content:
+            cleaned.append({"role": role, "content": content[:1000]})
+    return cleaned
 
-@app.route("/patient/billing/<int:bid>")
-@login_required("patient")
-def patient_invoice(bid):
-    conn = db(); cur = conn.cursor(dictionary=True)
-    cur.execute("""SELECT b.*, p.name AS patient FROM billing b JOIN patients p ON b.patient_id=p.patient_id
-                   WHERE b.bill_id=%s AND b.patient_id=%s""", (bid, session["user"]["id"]))
-    b = cur.fetchone()
-    cur.close(); conn.close()
-    if not b:
-        abort(404)
-    fields = [("Patient", b["patient"]), ("Bill date", b["bill_date"]), ("Amount", f"₹{b['amount']:.2f}"),
-              ("Status", "Paid" if b["paid"] else "Unpaid")]
-    return render_template("patient/document.html", title=f"Invoice #{bid}", fields=fields,
-                           back=url_for("patient_billing"))
 
-# ── PATIENT AI ASSISTANT ──────────────────────────────
+def _extract_patient_search_tokens(message: str):
+    id_matches = [int(x) for x in re.findall(r"(?:#|\bid\s*)(\d+)\b", message.lower())]
+    words = [
+        w for w in re.findall(r"[a-zA-Z0-9@.+-]+", message)
+        if len(w) >= 3 and w.lower() not in _SEARCH_STOPWORDS
+    ]
+    return id_matches, words[:4]
+
+
+def _enrich_patient_rows(cur, patients: list[dict]) -> list[dict]:
+    enriched = []
+    for p in patients:
+        pid = p["patient_id"]
+        row = {
+            **p,
+            "admitted_on": str(p.get("admitted_on") or ""),
+        }
+        cur.execute(
+            """SELECT COUNT(*) AS total,
+                      SUM(CASE WHEN status='Scheduled' THEN 1 ELSE 0 END) AS scheduled
+               FROM appointments WHERE patient_id=%s""",
+            (pid,),
+        )
+        ap = cur.fetchone() or {}
+        row["appt_count"] = int(ap.get("total") or 0)
+        row["scheduled_count"] = int(ap.get("scheduled") or 0)
+
+        cur.execute(
+            """SELECT diagnosis, prescription, record_date
+               FROM medical_records WHERE patient_id=%s
+               ORDER BY record_date DESC, record_id DESC LIMIT 1""",
+            (pid,),
+        )
+        rec = cur.fetchone()
+        if rec:
+            row["latest_diagnosis"] = rec.get("diagnosis")
+            row["latest_prescription"] = rec.get("prescription")
+            row["latest_record_date"] = str(rec.get("record_date") or "")
+
+        cur.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS t FROM billing WHERE patient_id=%s AND paid=FALSE",
+            (pid,),
+        )
+        b = cur.fetchone() or {}
+        row["unpaid_total"] = float(b.get("t") or 0)
+        enriched.append(row)
+    return enriched
+
+
 def build_patient_context(cur, pid):
-    cur.execute("SELECT name FROM patients WHERE patient_id=%s", (pid,))
+    cur.execute(
+        """SELECT patient_id, name, age, gender, phone, email, blood_group, address, admitted_on
+           FROM patients WHERE patient_id=%s""",
+        (pid,),
+    )
     row = cur.fetchone() or {}
-    cur.execute("""SELECT a.appt_date, a.appt_time, a.status, d.name AS doctor, d.specialization
-                   FROM appointments a JOIN doctors d ON a.doctor_id=d.doctor_id
-                   WHERE a.patient_id=%s AND a.status='Scheduled' AND a.appt_date >= CURDATE()
-                   ORDER BY a.appt_date, a.appt_time LIMIT 5""", (pid,))
+    profile = {**row, "admitted_on": str(row.get("admitted_on") or "")} if row else {}
+
+    cur.execute(
+        """SELECT a.appointment_id, a.appt_date, a.appt_time, a.status, a.notes,
+                  d.name AS doctor, d.specialization, d.phone AS doc_phone
+           FROM appointments a JOIN doctors d ON a.doctor_id=d.doctor_id
+           WHERE a.patient_id=%s AND a.status='Scheduled' AND a.appt_date >= CURDATE()
+           ORDER BY a.appt_date, a.appt_time LIMIT 5""",
+        (pid,),
+    )
     upcoming = [{**r, "appt_date": str(r["appt_date"]), "appt_time": str(r["appt_time"])} for r in cur.fetchall()]
-    cur.execute("""SELECT r.record_date, r.diagnosis, r.prescription
-                   FROM medical_records r WHERE r.patient_id=%s
-                   ORDER BY r.record_date DESC LIMIT 5""", (pid,))
+
+    cur.execute(
+        """SELECT a.appointment_id, a.appt_date, a.appt_time, a.status, a.notes,
+                  d.name AS doctor, d.specialization
+           FROM appointments a JOIN doctors d ON a.doctor_id=d.doctor_id
+           WHERE a.patient_id=%s
+           ORDER BY a.appt_date DESC, a.appt_time DESC LIMIT 10""",
+        (pid,),
+    )
+    appointments = [{**r, "appt_date": str(r["appt_date"]), "appt_time": str(r["appt_time"])} for r in cur.fetchall()]
+
+    cur.execute(
+        """SELECT r.record_date, r.diagnosis, r.treatment, r.prescription,
+                  d.name AS doctor, d.specialization
+           FROM medical_records r JOIN doctors d ON r.doctor_id=d.doctor_id
+           WHERE r.patient_id=%s
+           ORDER BY r.record_date DESC, r.record_id DESC LIMIT 6""",
+        (pid,),
+    )
     records = [{**r, "record_date": str(r["record_date"])} for r in cur.fetchall()]
+
+    cur.execute(
+        """SELECT bill_id, amount, paid, bill_date
+           FROM billing WHERE patient_id=%s
+           ORDER BY bill_date DESC, bill_id DESC LIMIT 10""",
+        (pid,),
+    )
+    bills = [
+        {**r, "amount": float(r["amount"]), "paid": bool(r["paid"]), "bill_date": str(r["bill_date"])}
+        for r in cur.fetchall()
+    ]
+
     cur.execute("SELECT COUNT(*) AS c, COALESCE(SUM(amount),0) AS t FROM billing WHERE patient_id=%s AND paid=FALSE", (pid,))
-    b = cur.fetchone()
+    b = cur.fetchone() or {"c": 0, "t": 0}
+    cur.execute("SELECT COALESCE(SUM(amount),0) AS t FROM billing WHERE patient_id=%s AND paid=TRUE", (pid,))
+    p = cur.fetchone() or {"t": 0}
+
+    cur.execute(
+        """SELECT d.doctor_id, d.name, d.specialization, d.available_days, d.phone, dept.dept_name
+           FROM doctors d LEFT JOIN departments dept ON d.dept_id=dept.dept_id
+           ORDER BY dept.dept_name, d.name LIMIT 20"""
+    )
+    doctors = cur.fetchall()
+
     return {
         "name": row.get("name", "Patient"),
+        "profile": profile,
         "upcoming": upcoming,
+        "appointments": appointments,
         "records": records,
+        "bills": bills,
         "unpaid_count": int(b["c"]),
         "unpaid_total": float(b["t"]),
+        "paid_total": float(p["t"]),
+        "doctors": doctors,
     }
+
+
+def build_admin_context(cur, message: str = ""):
+    cur.execute("SELECT COUNT(*) AS c, ROUND(AVG(age), 1) AS avg_age FROM patients")
+    p_agg = cur.fetchone() or {}
+    cur.execute("SELECT COUNT(*) AS c FROM doctors")
+    dc = (cur.fetchone() or {}).get("c", 0)
+    cur.execute(
+        """SELECT
+             SUM(CASE WHEN status='Scheduled' THEN 1 ELSE 0 END) AS scheduled,
+             SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed,
+             SUM(CASE WHEN status='Cancelled' THEN 1 ELSE 0 END) AS cancelled
+           FROM appointments"""
+    )
+    ap_agg = cur.fetchone() or {}
+    cur.execute(
+        """SELECT
+             COALESCE(SUM(amount), 0) AS total,
+             COALESCE(SUM(CASE WHEN paid THEN amount ELSE 0 END), 0) AS collected,
+             COALESCE(SUM(CASE WHEN NOT paid THEN amount ELSE 0 END), 0) AS pending
+           FROM billing"""
+    )
+    rev = cur.fetchone() or {}
+
+    cur.execute("SELECT blood_group, COUNT(*) AS total FROM patients GROUP BY blood_group ORDER BY total DESC")
+    blood_groups = cur.fetchall()
+
+    cur.execute(
+        """SELECT p.patient_id, p.name, p.age, p.gender, p.phone, p.email, p.blood_group, p.address, p.admitted_on
+           FROM patients p ORDER BY p.patient_id DESC LIMIT 15"""
+    )
+    recent_patients = [
+        {**r, "admitted_on": str(r.get("admitted_on") or "")}
+        for r in cur.fetchall()
+    ]
+
+    # Targeted search based on the user's message
+    id_matches, tokens = _extract_patient_search_tokens(message)
+    matched_raw = []
+    seen_pids = set()
+    for pid in id_matches[:3]:
+        cur.execute("SELECT * FROM patients WHERE patient_id=%s", (pid,))
+        for r in cur.fetchall():
+            if r["patient_id"] not in seen_pids:
+                seen_pids.add(r["patient_id"])
+                matched_raw.append(r)
+
+    for tok in tokens:
+        like = f"%{tok}%"
+        cur.execute(
+            """SELECT * FROM patients
+               WHERE name LIKE %s OR email LIKE %s OR phone LIKE %s
+               ORDER BY patient_id DESC LIMIT 5""",
+            (like, like, like),
+        )
+        for r in cur.fetchall():
+            if r["patient_id"] not in seen_pids:
+                seen_pids.add(r["patient_id"])
+                matched_raw.append(r)
+
+    matched_patients = _enrich_patient_rows(cur, matched_raw[:5]) if matched_raw else []
+
+    # Blood group specific lookup if mentioned
+    blood_group_patients = []
+    upper_msg = message.upper()
+    for bg in ("AB+", "AB-", "A+", "A-", "B+", "B-", "O+", "O-"):
+        if re.search(rf"(?<![A-Z0-9]){re.escape(bg)}(?![A-Z0-9])", upper_msg):
+            cur.execute(
+                """SELECT patient_id, name, age, gender, phone, blood_group, admitted_on
+                   FROM patients WHERE UPPER(blood_group)=%s ORDER BY name""",
+                (bg,),
+            )
+            blood_group_patients = [
+                {**r, "admitted_on": str(r.get("admitted_on") or "")} for r in cur.fetchall()
+            ]
+            break
+
+    cur.execute(
+        """SELECT d.doctor_id, d.name, d.specialization, d.available_days, dept.dept_name,
+                  COUNT(a.appointment_id) AS total_appts
+           FROM doctors d
+           LEFT JOIN departments dept ON d.dept_id=dept.dept_id
+           LEFT JOIN appointments a ON d.doctor_id=a.doctor_id
+           GROUP BY d.doctor_id ORDER BY total_appts DESC, d.name"""
+    )
+    doctors = cur.fetchall()
+
+    cur.execute(
+        """SELECT a.appointment_id, a.appt_date, a.appt_time, a.status,
+                  p.name AS patient, d.name AS doctor, d.specialization
+           FROM appointments a
+           JOIN patients p ON a.patient_id=p.patient_id
+           JOIN doctors d ON a.doctor_id=d.doctor_id
+           WHERE a.appt_date = CURDATE()
+           ORDER BY a.appt_time"""
+    )
+    today_appts = [{**r, "appt_date": str(r["appt_date"]), "appt_time": str(r["appt_time"])} for r in cur.fetchall()]
+
+    cur.execute(
+        """SELECT a.appointment_id, a.appt_date, a.appt_time, a.status,
+                  p.name AS patient, d.name AS doctor, d.specialization
+           FROM appointments a
+           JOIN patients p ON a.patient_id=p.patient_id
+           JOIN doctors d ON a.doctor_id=d.doctor_id
+           ORDER BY a.appt_date DESC, a.appt_time DESC LIMIT 15"""
+    )
+    recent_appts = [{**r, "appt_date": str(r["appt_date"]), "appt_time": str(r["appt_time"])} for r in cur.fetchall()]
+
+    cur.execute(
+        """SELECT b.bill_id, b.patient_id, b.amount, b.bill_date, p.name AS patient
+           FROM billing b JOIN patients p ON b.patient_id=p.patient_id
+           WHERE b.paid=FALSE ORDER BY b.bill_date DESC LIMIT 15"""
+    )
+    unpaid_bills = [
+        {**r, "amount": float(r["amount"]), "bill_date": str(r["bill_date"])}
+        for r in cur.fetchall()
+    ]
+
+    return {
+        "stats": {
+            "patients_count": int(p_agg.get("c") or 0),
+            "avg_age": float(p_agg.get("avg_age") or 0),
+            "doctors_count": int(dc or 0),
+            "scheduled_appts": int(ap_agg.get("scheduled") or 0),
+            "completed_appts": int(ap_agg.get("completed") or 0),
+            "cancelled_appts": int(ap_agg.get("cancelled") or 0),
+            "total_revenue": float(rev.get("total") or 0),
+            "collected_revenue": float(rev.get("collected") or 0),
+            "pending_revenue": float(rev.get("pending") or 0),
+        },
+        "blood_groups": blood_groups,
+        "blood_group_patients": blood_group_patients,
+        "recent_patients": recent_patients,
+        "matched_patients": matched_patients,
+        "doctors": doctors,
+        "today_appts": today_appts,
+        "recent_appts": recent_appts,
+        "unpaid_bills": unpaid_bills,
+    }
+
+
+def build_doctor_context(cur, did, message: str = ""):
+    cur.execute(
+        """SELECT d.*, dept.dept_name
+           FROM doctors d LEFT JOIN departments dept ON d.dept_id=dept.dept_id
+           WHERE d.doctor_id=%s""",
+        (did,),
+    )
+    doctor = cur.fetchone() or {}
+    cur.execute("SELECT COUNT(*) AS c FROM appointments WHERE doctor_id=%s AND status='Scheduled'", (did,))
+    scheduled = int((cur.fetchone() or {}).get("c") or 0)
+    cur.execute("SELECT COUNT(*) AS c FROM appointments WHERE doctor_id=%s AND status='Completed'", (did,))
+    completed = int((cur.fetchone() or {}).get("c") or 0)
+
+    cur.execute(
+        """SELECT a.appointment_id, a.appt_date, a.appt_time, a.status, a.notes,
+                  p.name AS patient, p.age, p.blood_group
+           FROM appointments a JOIN patients p ON a.patient_id=p.patient_id
+           WHERE a.doctor_id=%s AND a.appt_date=CURDATE() ORDER BY a.appt_time""",
+        (did,),
+    )
+    today_appts = [{**r, "appt_date": str(r["appt_date"]), "appt_time": str(r["appt_time"])} for r in cur.fetchall()]
+
+    cur.execute(
+        """SELECT a.appointment_id, a.appt_date, a.appt_time, a.status,
+                  p.name AS patient, p.age, p.blood_group
+           FROM appointments a JOIN patients p ON a.patient_id=p.patient_id
+           WHERE a.doctor_id=%s AND a.status='Scheduled'
+           ORDER BY a.appt_date, a.appt_time LIMIT 10""",
+        (did,),
+    )
+    upcoming_appts = [{**r, "appt_date": str(r["appt_date"]), "appt_time": str(r["appt_time"])} for r in cur.fetchall()]
+
+    cur.execute(
+        """SELECT DISTINCT p.patient_id, p.name, p.age, p.gender, p.blood_group, p.phone, p.email, p.admitted_on
+           FROM patients p JOIN appointments a ON p.patient_id=a.patient_id
+           WHERE a.doctor_id=%s ORDER BY p.name LIMIT 20""",
+        (did,),
+    )
+    patients = [{**r, "admitted_on": str(r.get("admitted_on") or "")} for r in cur.fetchall()]
+
+    _, tokens = _extract_patient_search_tokens(message)
+    matched_raw = []
+    if tokens:
+        for p in patients:
+            if any(t.lower() in (p.get("name") or "").lower() for t in tokens):
+                matched_raw.append(p)
+    matched_patients = _enrich_patient_rows(cur, matched_raw[:4]) if matched_raw else []
+
+    return {
+        "doctor": doctor,
+        "stats": {"scheduled": scheduled, "completed": completed},
+        "today_appts": today_appts,
+        "upcoming_appts": upcoming_appts,
+        "patients": patients,
+        "matched_patients": matched_patients,
+    }
+
 
 @app.route("/patient/assistant")
 @login_required("patient")
 def patient_assistant_page():
-    return render_template("patient/assistant.html")
+    pid = session["user"]["id"]
+    conn = db(); cur = conn.cursor(dictionary=True)
+    try:
+        ctx = build_patient_context(cur, pid)
+    finally:
+        cur.close(); conn.close()
+    return render_template("patient/assistant.html", ctx=ctx)
+
+
+@app.route("/admin/assistant")
+@login_required("admin")
+def admin_assistant_page():
+    conn = db(); cur = conn.cursor(dictionary=True)
+    try:
+        ctx = build_admin_context(cur)
+    finally:
+        cur.close(); conn.close()
+    return render_template("admin/assistant.html", stats=ctx["stats"])
+
 
 @app.route("/api/patient/chat", methods=["POST"])
 @login_required("patient")
@@ -592,19 +850,29 @@ def api_patient_chat():
     if len(message) > 1000:
         return jsonify({"error": "Message is too long (max 1000 characters)."}), 400
     if is_emergency(message):
-        return jsonify({"reply": get_ai_service().patient_assistant(message, {}), "emergency": True})
+        return jsonify({
+            "reply": get_ai_service().patient_assistant(message, {}),
+            "emergency": True,
+            "suggestions": ["Book an urgent visit", "Show my profile"],
+        })
+    history = _sanitize_history(data.get("history"))
     conn = db(); cur = conn.cursor(dictionary=True)
     try:
         ctx = build_patient_context(cur, session["user"]["id"])
     finally:
         cur.close(); conn.close()
     try:
-        reply = get_ai_service().patient_assistant(message, ctx)
+        reply = get_ai_service().patient_assistant(message, ctx, history=history)
     except AIError as e:
         return jsonify({"error": str(e)}), 502
-    return jsonify({"reply": reply, "emergency": False})
+    return jsonify({
+        "reply": reply,
+        "emergency": False,
+        "suggestions": suggest_followups("patient", message, ctx),
+    })
 
-# ── AI CHAT API ───────────────────────────────────────
+
+# ── AI CHAT API (Admin / Doctor / Patient) ────────────
 @app.route("/api/chat", methods=["POST"])
 def api_chat():
     if "user" not in session:
@@ -615,11 +883,120 @@ def api_chat():
         return jsonify({"error": "Message is required."}), 400
     if len(message) > 1000:
         return jsonify({"error": "Message is too long (max 1000 characters)."}), 400
+
+    role = session["user"]["role"]
+    history = _sanitize_history(data.get("history"))
+
+    if role == "patient" and is_emergency(message):
+        return jsonify({
+            "reply": get_ai_service().patient_assistant(message, {}),
+            "emergency": True,
+            "suggestions": ["Book an urgent visit", "Show my profile"],
+        })
+
+    conn = db(); cur = conn.cursor(dictionary=True)
     try:
-        reply = get_ai_service().chat(message, role=session["user"]["role"])
+        if role == "admin":
+            ctx = build_admin_context(cur, message)
+        elif role == "doctor":
+            ctx = build_doctor_context(cur, session["user"]["id"], message)
+        elif role == "patient":
+            ctx = build_patient_context(cur, session["user"]["id"])
+        else:
+            ctx = {}
+    finally:
+        cur.close(); conn.close()
+
+    try:
+        reply = get_ai_service().chat(message, role=role, ctx=ctx, history=history)
     except AIError as e:
         return jsonify({"error": str(e)}), 502
-    return jsonify({"reply": reply})
+
+    return jsonify({
+        "reply": reply,
+        "emergency": False,
+        "suggestions": suggest_followups(role, message, ctx),
+    })
+
+
+# ── STREAMING AI CHAT (SSE) ─────────────────────────────
+@app.route("/api/patient/chat/stream", methods=["POST"])
+@login_required("patient")
+def api_patient_chat_stream():
+    data = request.get_json(silent=True) or {}
+    message = (data.get("message") or "").strip()
+    if not message:
+        return jsonify({"error": "Message is required."}), 400
+    if len(message) > 1000:
+        return jsonify({"error": "Message is too long (max 1000 characters)."}), 400
+
+    history = _sanitize_history(data.get("history"))
+    if is_emergency(message):
+        def gen_emergency():
+            yield f"data: {json.dumps({'type': 'emergency', 'text': get_ai_service().patient_assistant(message, {})})}\n\n"
+            yield f"data: {json.dumps({'type': 'suggestions', 'text': ['Book an urgent visit', 'Show my profile']})}\n\n"
+        return Response(stream_with_context(gen_emergency()), mimetype="text/event-stream")
+
+    conn = db(); cur = conn.cursor(dictionary=True)
+    try:
+        ctx = build_patient_context(cur, session["user"]["id"])
+    finally:
+        cur.close(); conn.close()
+
+    def gen():
+        try:
+            for chunk in get_ai_service().stream_patient_assistant(message, ctx, history=history):
+                yield f"data: {json.dumps({'type': 'token', 'text': chunk})}\n\n"
+            yield f"data: {json.dumps({'type': 'suggestions', 'text': suggest_followups('patient', message, ctx)})}\n\n"
+        except AIError as e:
+            yield f"data: {json.dumps({'type': 'error', 'text': str(e)})}\n\n"
+
+    return Response(stream_with_context(gen()), mimetype="text/event-stream")
+
+
+@app.route("/api/chat/stream", methods=["POST"])
+def api_chat_stream():
+    if "user" not in session:
+        return jsonify({"error": "Please login first."}), 401
+    data = request.get_json(silent=True) or {}
+    message = (data.get("message") or "").strip()
+    if not message:
+        return jsonify({"error": "Message is required."}), 400
+    if len(message) > 1000:
+        return jsonify({"error": "Message is too long (max 1000 characters)."}), 400
+
+    role = session["user"]["role"]
+    history = _sanitize_history(data.get("history"))
+
+    if role == "patient" and is_emergency(message):
+        def gen_emergency():
+            yield f"data: {json.dumps({'type': 'emergency', 'text': get_ai_service().patient_assistant(message, {})})}\n\n"
+            yield f"data: {json.dumps({'type': 'suggestions', 'text': ['Book an urgent visit', 'Show my profile']})}\n\n"
+        return Response(stream_with_context(gen_emergency()), mimetype="text/event-stream")
+
+    conn = db(); cur = conn.cursor(dictionary=True)
+    try:
+        if role == "admin":
+            ctx = build_admin_context(cur, message)
+        elif role == "doctor":
+            ctx = build_doctor_context(cur, session["user"]["id"], message)
+        elif role == "patient":
+            ctx = build_patient_context(cur, session["user"]["id"])
+        else:
+            ctx = {}
+    finally:
+        cur.close(); conn.close()
+
+    def gen():
+        try:
+            for chunk in get_ai_service().stream_chat(message, role=role, ctx=ctx, history=history):
+                yield f"data: {json.dumps({'type': 'token', 'text': chunk})}\n\n"
+            yield f"data: {json.dumps({'type': 'suggestions', 'text': suggest_followups(role, message, ctx)})}\n\n"
+        except AIError as e:
+            yield f"data: {json.dumps({'type': 'error', 'text': str(e)})}\n\n"
+
+    return Response(stream_with_context(gen()), mimetype="text/event-stream")
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

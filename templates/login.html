@@ -12,18 +12,9 @@
 <body class="auth-portal">
 <div class="auth-split">
   <section class="auth-hero">
-    <div class="auth-3d-scene" aria-hidden="true">
-      <div class="auth-3d-orbit">
-        <span class="auth-3d-ring"></span>
-        <span class="auth-3d-ring auth-3d-ring-vertical"></span>
-        <div class="auth-3d-card">
-          <span class="auth-3d-cross"></span>
-        </div>
-        <span class="auth-3d-satellite"></span>
-      </div>
-    </div>
-    <div class="auth-shape auth-shape-1"></div>
-    <div class="auth-shape auth-shape-2"></div>
+    <div class="auth-ring auth-ring-1"></div>
+    <div class="auth-ring auth-ring-2"></div>
+    <div class="auth-ring auth-ring-3"></div>
     <div class="auth-hero-content">
       <div class="auth-hero-logo">
         <div class="brand-mark"><i data-lucide="heart-pulse"></i></div>
@@ -101,14 +92,22 @@
 
           <div class="form-group">
             <label>Password</label>
-            <div class="search-input-wrap" style="margin-bottom: 0;">
+            <div class="search-input-wrap password-wrap" style="margin-bottom: 0;">
               <i data-lucide="lock"></i>
-              <input type="password" name="password" required placeholder="Enter password" class="form-control" style="padding-left: 2.75rem;"/>
+              <input type="password" name="password" id="password" required placeholder="Enter password" class="form-control" style="padding-left: 2.75rem;"/>
+              <button type="button" class="password-toggle" aria-label="Show password" onclick="togglePassword(this)">
+                <i data-lucide="eye"></i>
+              </button>
             </div>
             <span class="form-hint" id="password-hint">Demo: admin123</span>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-lg" id="login-btn" style="width: 100%; margin-top: 0.5rem;">
+          <div class="demo-fill-bar" id="demo-fill-bar">
+            <span id="demo-fill-label">Quick test: <strong>admin</strong> / <strong>admin123</strong></span>
+            <button type="button" class="demo-fill-btn" onclick="fillDemoCredentials()">Fill Demo</button>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" id="login-btn" style="width: 100%; margin-top: 1rem;">
             <i data-lucide="log-in"></i>
             <span>Login as Admin</span>
           </button>
@@ -125,11 +124,18 @@
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script>
   const roles = {
-    admin:   { label:'Username', placeholder:'Enter username', icon:'shield-check', uhint:'Demo: admin', phint:'Demo: admin123', btn:'Login as Admin' },
-    doctor:  { label:'License Number', placeholder:'Enter your license number', icon:'stethoscope', uhint:'Your registered license number', phint:'Your account password', btn:'Login as Doctor' },
-    patient: { label:'Email Address', placeholder:'Enter your email address', icon:'mail', uhint:'Your registered email', phint:'Your account password', btn:'Login as Patient' }
+    admin:   { label:'Username', placeholder:'Enter username', icon:'shield-check', uhint:'Demo: admin', phint:'Demo: admin123', demoUser:'admin', demoPass:'admin123', demoText:'Quick test: <strong>admin</strong> / <strong>admin123</strong>', btn:'Login as Admin' },
+    doctor:  { label:'License Number', placeholder:'Enter your license number', icon:'stethoscope', uhint:'Sample: LIC-CARD-001', phint:'Sample: doctor123', demoUser:'LIC-CARD-001', demoPass:'doctor123', demoText:'Sample doctor: <strong>LIC-CARD-001</strong> / <strong>doctor123</strong>', btn:'Login as Doctor' },
+    patient: { label:'Email Address', placeholder:'Enter your email address', icon:'mail', uhint:'Sample: arjun@email.com', phint:'Sample: patient123', demoUser:'arjun@email.com', demoPass:'patient123', demoText:'Sample patient: <strong>arjun@email.com</strong> / <strong>patient123</strong>', btn:'Login as Patient' }
   };
+  let activeRole = 'admin';
+  function fillDemoCredentials() {
+    const r = roles[activeRole];
+    document.getElementById('username').value = r.demoUser;
+    document.getElementById('password').value = r.demoPass;
+  }
   function setRole(role, el) {
+    activeRole = role;
     document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
     el.classList.add('active');
     document.getElementById('role-input').value = role;
@@ -138,6 +144,7 @@
     document.getElementById('username').placeholder = r.placeholder;
     document.getElementById('username-hint').textContent = r.uhint;
     document.getElementById('password-hint').textContent = r.phint;
+    document.getElementById('demo-fill-label').innerHTML = r.demoText;
     document.getElementById('login-btn').querySelector('span').textContent = r.btn;
     const userIcon = document.getElementById('username-icon');
     userIcon.setAttribute('data-lucide', r.icon === 'stethoscope' ? 'stethoscope' : (r.icon === 'mail' ? 'mail' : 'user-check'));

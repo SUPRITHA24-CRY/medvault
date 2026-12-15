@@ -1,23 +1,30 @@
 {% extends "doctor/base.html" %}
 {% block title %}My Appointments — Doctor{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>📅 My Appointments</h1>
+<div class="breadcrumb page-fade">
+  <a href="/doctor"><i data-lucide="home" style="width:13px;height:13px;"></i> Doctor Portal</a>
+  <span>/ My Appointments</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="calendar" style="width:17px;height:17px;"></i> My Appointments
+  </h1>
 </div>
 
 <!-- Filters Bar -->
-<div style="display: flex; gap: 8px; margin-bottom: 1.5rem; overflow-x: auto; padding-bottom: 4px;">
-  <a href="/doctor/appointments" class="btn btn-sm {% if not status %}btn-primary{% else %}btn-secondary{% endif %}">
-    All
+<div class="filter-bar">
+  <a href="/doctor/appointments" class="filter-pill {% if not status %}active{% endif %}">
+    <i data-lucide="layers"></i> All
   </a>
-  <a href="/doctor/appointments?status=Scheduled" class="btn btn-sm {% if status=='Scheduled' %}btn-primary{% else %}btn-secondary{% endif %}">
-    ⏳ Scheduled
+  <a href="/doctor/appointments?status=Scheduled" class="filter-pill {% if status=='Scheduled' %}active{% endif %}">
+    <i data-lucide="clock"></i> Scheduled
   </a>
-  <a href="/doctor/appointments?status=Completed" class="btn btn-sm {% if status=='Completed' %}btn-primary{% else %}btn-secondary{% endif %}">
-    ✅ Completed
+  <a href="/doctor/appointments?status=Completed" class="filter-pill {% if status=='Completed' %}active{% endif %}">
+    <i data-lucide="check-circle-2"></i> Completed
   </a>
-  <a href="/doctor/appointments?status=Cancelled" class="btn btn-sm {% if status=='Cancelled' %}btn-primary{% else %}btn-secondary{% endif %}">
-    ❌ Cancelled
+  <a href="/doctor/appointments?status=Cancelled" class="filter-pill {% if status=='Cancelled' %}active{% endif %}">
+    <i data-lucide="x-circle"></i> Cancelled
   </a>
 </div>
 
@@ -75,15 +82,12 @@
         </td>
         <td>
           {% if a.status == 'Scheduled' %}
-            <div style="display: flex; gap: 6px;">
-              <a href="/doctor/appointments/{{ a.appointment_id }}/record" class="btn btn-sm btn-primary">
-                Write record
+            <div class="action-group">
+              <a href="/doctor/appointments/update/{{ a.appointment_id }}/Completed" class="action-btn-sm btn-success" title="Mark as Completed">
+                <i data-lucide="check"></i>
               </a>
-              <a href="/doctor/appointments/update/{{ a.appointment_id }}/Completed" class="btn btn-sm btn-success">
-                Done
-              </a>
-              <a href="/doctor/appointments/update/{{ a.appointment_id }}/Cancelled" class="btn btn-sm btn-danger" onclick="return confirm('Cancel this appointment?')">
-                Cancel
+              <a href="/doctor/appointments/update/{{ a.appointment_id }}/Cancelled" class="action-btn-sm btn-danger" title="Cancel Appointment" onclick="return confirm('Cancel this appointment?')">
+                <i data-lucide="x"></i>
               </a>
             </div>
           {% else %}

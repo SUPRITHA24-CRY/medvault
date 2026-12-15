@@ -1,11 +1,20 @@
 {% extends "admin/base.html" %}
 {% block title %}Doctors — Admin{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>🩺 Doctors Management</h1>
-  <a href="/admin/doctors/add" class="btn btn-primary">
-    <i data-lucide="plus"></i> Add Doctor
-  </a>
+<div class="breadcrumb page-fade">
+  <a href="/admin"><i data-lucide="home" style="width:13px;height:13px;"></i> Admin</a>
+  <span>/ Doctors</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="stethoscope" style="width:17px;height:17px;"></i> Doctors Management
+  </h1>
+  <div class="section-head-actions">
+    <a href="/admin/doctors/add" class="btn btn-primary">
+      <i data-lucide="plus"></i> Add Doctor
+    </a>
+  </div>
 </div>
 
 <!-- Doctors Table -->

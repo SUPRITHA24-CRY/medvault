@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/thread.css') }}"/>
   <!-- Load Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% block extra_css %}{% endblock %}
 </head>
 <body class="patient-portal">
@@ -79,7 +80,7 @@
           <div class="user-name">{{ session.user.name }}</div>
           <div class="user-role">Patient</div>
         </div>
-        <a href="/logout" class="btn-logout-sidebar" title="Logout">
+        <a href="/logout" class="btn-logout-sidebar" title="Logout" aria-label="Log out">
           <i data-lucide="log-out" style="width:16px; height:16px;"></i>
         </a>
       </div>
@@ -97,9 +98,16 @@
           <div class="page-title">{% block page_title %}Patient Portal{% endblock %}</div>
         </div>
       </div>
-      <div class="header-pill">
-        <i data-lucide="user-circle"></i>
-        <span>Welcome, <strong>{{ session.user.name }}</strong></span>
+      <div class="header-right">
+        <span id="live-clock" aria-label="Current time"></span>
+        <a href="/patient/assistant" class="header-ai-btn">
+          <i data-lucide="sparkles"></i>
+          <span>AI Assistant</span>
+        </a>
+        <div class="header-pill">
+          <i data-lucide="user-circle"></i>
+          <span>Welcome, <strong>{{ session.user.name }}</strong></span>
+        </div>
       </div>
     </header>
     
@@ -122,10 +130,9 @@
   </div>
 </div>
 
-{% if request.endpoint != 'patient_assistant_page' %}
-{% include '_chat_widget.html' %}
+{% if 'assistant' not in request.path %}
+  {% include '_chat_widget.html' %}
 {% endif %}
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script>lucide.createIcons();</script>
 <script src="{{ url_for('static', filename='js/thread.js') }}"></script>
 </body>

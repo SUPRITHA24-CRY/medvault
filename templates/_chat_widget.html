@@ -1,40 +1,222 @@
-<!-- MedVault AI Assistant (floating chat) -->
+<!-- MedVault AI Assistant (floating chat) — ChatGPT style -->
 <style>
-  .ai-chat-btn { position: fixed; right: 24px; bottom: 24px; z-index: 1000; width: 56px; height: 56px;
-    border-radius: 50%; border: none; cursor: pointer; background: #6366f1; color: #fff;
-    box-shadow: 0 8px 24px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
+  .ai-chat-btn {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 1000;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    background: var(--primary-gradient);
+    color: #fff;
+    box-shadow: 0 10px 26px var(--primary-glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
+    animation: scalePop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .ai-chat-btn:hover {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 14px 34px var(--primary-glow);
+  }
   .ai-chat-btn svg { width: 26px; height: 26px; }
-  .ai-chat-panel { position: fixed; right: 24px; bottom: 92px; z-index: 1000; width: 340px; max-width: calc(100vw - 32px);
-    height: 460px; background: #fff; color: #1e293b; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.25);
-    display: none; flex-direction: column; overflow: hidden; font-family: inherit; }
+
+  .ai-chat-panel {
+    position: fixed;
+    right: 24px;
+    bottom: 96px;
+    z-index: 1000;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    max-height: 68vh;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    color: var(--text-main);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl), 0 0 0 1px rgba(255,255,255,0.6);
+    border: 1px solid rgba(255,255,255,0.8);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: var(--font-body);
+    animation: scalePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
   .ai-chat-panel.open { display: flex; }
-  .ai-chat-head { padding: 12px 14px; background: #6366f1; color: #fff; font-weight: 600;
-    display: flex; justify-content: space-between; align-items: center; }
-  .ai-chat-head button { background: none; border: none; color: #fff; font-size: 18px; cursor: pointer; }
-  .ai-chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .ai-msg { max-width: 85%; padding: 8px 10px; border-radius: 10px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; }
-  .ai-msg.user { align-self: flex-end; background: #e0e7ff; }
-  .ai-msg.bot { align-self: flex-start; background: #f1f5f9; }
-  .ai-msg.err { align-self: flex-start; background: #fee2e2; color: #991b1b; }
-  .ai-chat-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; }
-  .ai-chat-form input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-  .ai-chat-form button { padding: 8px 14px; border: none; border-radius: 8px; background: #6366f1; color: #fff; cursor: pointer; }
-  .ai-chat-form button:disabled { opacity: .6; cursor: wait; }
+
+  .ai-chat-head {
+    padding: 1rem 1.25rem;
+    background: var(--primary-gradient);
+    color: #fff;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+  }
+  .ai-chat-head button {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #fff;
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    transition: all var(--transition-fast);
+  }
+  .ai-chat-head button:hover { background: rgba(255,255,255,0.25); transform: rotate(-90deg); }
+
+  .ai-chat-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: #f8fafc;
+  }
+
+  .ai-msg {
+    max-width: 80%;
+    padding: 0.7rem 0.95rem;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    animation: messageSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .ai-msg.user {
+    align-self: flex-end;
+    background: var(--primary-gradient);
+    color: #fff;
+    border-bottom-right-radius: 3px;
+    box-shadow: 0 4px 12px var(--primary-glow);
+  }
+  .ai-msg.bot {
+    align-self: flex-start;
+    background: #ffffff;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-bottom-left-radius: 3px;
+    box-shadow: var(--shadow-sm);
+  }
+  .ai-msg.err {
+    align-self: flex-start;
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid rgba(239,68,68,0.2);
+  }
+  .ai-msg.sys {
+    align-self: center;
+    max-width: 100%;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    padding: 0.4rem 0.8rem;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .ai-typing {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 0.6rem 0.9rem;
+    border-radius: 12px;
+    background: #f1f5f9;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-style: italic;
+    max-width: fit-content;
+    align-self: flex-start;
+  }
+  .ai-typing-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #64748b;
+    animation: typingBounce 1.4s ease-in-out infinite both;
+  }
+  .ai-typing-dot:nth-child(1) { animation-delay: 0s; }
+  .ai-typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .ai-typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  .ai-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    gap: 0.5rem;
+  }
+  .ai-empty svg { width: 48px; height: 48px; color: #cbd5e1; opacity: 0.5; }
+  .ai-empty p { font-size: 0.85rem; font-weight: 600; }
+
+  .ai-chat-form {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.85rem 1.25rem;
+    border-top: 1px solid var(--border-color);
+    background: rgba(255,255,255,0.7);
+    flex-shrink: 0;
+  }
+  .ai-chat-form input {
+    flex: 1;
+    padding: 0.7rem 1rem;
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-size: 0.9rem;
+    outline: none;
+    background: #ffffff;
+    transition: all var(--transition-fast);
+  }
+  .ai-chat-form input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px var(--primary-glow);
+  }
+  .ai-chat-form button {
+    padding: 0.7rem 1.2rem;
+    border: none;
+    border-radius: var(--radius-md);
+    background: var(--primary-gradient);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+  }
+  .ai-chat-form button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .ai-chat-form button:disabled { opacity: 0.6; cursor: wait; }
 </style>
+
 <button class="ai-chat-btn" id="aiChatBtn" title="MedVault Assistant" aria-label="Open AI assistant">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 </button>
-<div class="ai-chat-panel" id="aiChatPanel" role="dialog" aria-label="MedVault Assistant">
+
+<div class="ai-chat-panel" id="aiChatPanel" role="dialog" aria-label="MedVault Assistant" aria-modal="true">
   <div class="ai-chat-head">
-    <span>MedVault Assistant</span>
+    <span><i data-lucide="bot" style="width:16px;height:16px;vertical-align:-2px;margin-right:0.5rem;"></i>MedVault Assistant</span>
     <button type="button" id="aiChatClose" aria-label="Close">&times;</button>
   </div>
   <div class="ai-chat-log" id="aiChatLog">
-    <div class="ai-msg bot">Hi! Ask me about using the portal, appointments, bills, or records.</div>
+    <div class="ai-msg bot">
+      Hi! I'm your MedVault assistant. Ask me about the portal, appointments, bills, or records.
+    </div>
+  </div>
+  <div class="ai-empty" id="aiEmpty" style="display:none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2V4M12 20v4M4.93 4.93l2.83 2.83M18.36 4.93l-2.83 2.83M4.93 19.07l2.83-2.83M18.36 19.07l-2.83-2.83M22 12h-4M2 12h4"/></svg>
+    <p>Start a conversation</p>
   </div>
   <form class="ai-chat-form" id="aiChatForm">
-    <input type="text" id="aiChatInput" maxlength="1000" placeholder="Type your question..." autocomplete="off" required/>
-    <button type="submit" id="aiChatSend">Send</button>
+    <input type="text" id="aiChatInput" maxlength="1000" placeholder="Type your question…" autocomplete="off" required/>
+    <button type="submit" id="aiChatSend"><i data-lucide="send" style="width:16px;height:16px;"></i></button>
   </form>
 </div>
 <script>
@@ -46,16 +228,38 @@
   const input = document.getElementById('aiChatInput');
   const send = document.getElementById('aiChatSend');
   const log = document.getElementById('aiChatLog');
+  const empty = document.getElementById('aiEmpty');
 
   function addMsg(text, cls) {
+    if (empty) empty.style.display = 'none';
     const div = document.createElement('div');
     div.className = 'ai-msg ' + cls;
     div.textContent = text;
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
+    return div;
   }
 
-  btn.addEventListener('click', () => { panel.classList.toggle('open'); if (panel.classList.contains('open')) input.focus(); });
+  function setTyping(on) {
+    if (on) {
+      send.disabled = true;
+      const typing = document.createElement('div');
+      typing.className = 'ai-typing ai-msg sys';
+      typing.id = 'aiTyping';
+      typing.innerHTML = '<span class="ai-typing-dot"></span><span class="ai-typing-dot"></span><span class="ai-typing-dot"></span>';
+      log.appendChild(typing);
+      log.scrollTop = log.scrollHeight;
+    } else {
+      const t = document.getElementById('aiTyping');
+      if (t) t.remove();
+      send.disabled = false;
+    }
+  }
+
+  btn.addEventListener('click', () => {
+    panel.classList.toggle('open');
+    if (panel.classList.contains('open')) input.focus();
+  });
   closeBtn.addEventListener('click', () => panel.classList.remove('open'));
 
   form.addEventListener('submit', async (e) => {
@@ -64,20 +268,54 @@
     if (!message) return;
     addMsg(message, 'user');
     input.value = '';
-    send.disabled = true;
+    setTyping(true);
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch('/api/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: message })
+        body: JSON.stringify({ message: message }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) addMsg(data.reply, 'bot');
-      else addMsg(data.error || 'Something went wrong.', 'err');
+      if (!res.ok) {
+        let errorMessage = 'The assistant could not process that request.';
+        try {
+          const errorData = await res.json();
+          if (errorData.error) errorMessage = errorData.error;
+        } catch (ignore) {}
+        throw new Error(errorMessage);
+      }
+      if (!res.body) throw new Error('The assistant returned an empty response.');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      setTyping(false);
+      let botDiv = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunkText = decoder.decode(value, { stream: true });
+        const lines = chunkText.split('\n');
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const parsed = JSON.parse(line.slice(6));
+            if (parsed.type === 'token') {
+              if (!botDiv) {
+                botDiv = document.createElement('div');
+                botDiv.className = 'ai-msg bot';
+                log.appendChild(botDiv);
+              }
+              botDiv.textContent += parsed.text;
+              log.scrollTop = log.scrollHeight;
+            } else if (parsed.type === 'error') {
+              addMsg(parsed.text || 'Something went wrong.', 'err');
+            }
+          } catch (e) {}
+        }
+      }
+      if (!botDiv) addMsg('No response received.', 'err');
     } catch (err) {
-      addMsg('Could not reach the assistant. Please try again.', 'err');
+      setTyping(false);
+      addMsg(err.message || 'Could not reach the assistant. Please try again.', 'err');
     } finally {
-      send.disabled = false;
       input.focus();
     }
   });

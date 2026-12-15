@@ -1,8 +1,15 @@
 {% extends "patient/base.html" %}
 {% block title %}My Bills — Patient{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>💳 Billing & Invoices</h1>
+<div class="breadcrumb page-fade">
+  <a href="/patient"><i data-lucide="home" style="width:13px;height:13px;"></i> Patient Portal</a>
+  <span>/ Billing</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="credit-card" style="width:17px;height:17px;"></i> Billing & Invoices
+  </h1>
 </div>
 
 <!-- Pending Bills Card -->

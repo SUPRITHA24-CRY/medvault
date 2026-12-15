@@ -195,6 +195,61 @@
     }
   });
 
+  /* ── Safe Markdown-lite Formatter for AI Replies ── */
+  window.renderAiMarkdown = function (rawText) {
+    var escaped = String(rawText || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    var lines = escaped.split(/\r?\n/);
+    var html = [];
+    var inList = false;
+
+    function formatInline(str) {
+      return str
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>');
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (/^[-•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+        if (!inList) {
+          html.push('<ul>');
+          inList = true;
+        }
+        var item = line.replace(/^([-•]|\d+\.)\s+/, '');
+        html.push('<li>' + formatInline(item) + '</li>');
+      } else {
+        if (inList) {
+          html.push('</ul>');
+          inList = false;
+        }
+        if (line === '') {
+          html.push('<div style="height:0.45rem;"></div>');
+        } else {
+          html.push('<p style="margin:0 0 0.25rem;">' + formatInline(line) + '</p>');
+        }
+      }
+    }
+    if (inList) html.push('</ul>');
+    return html.join('');
+  };
+
+  /* ── Password Visibility Toggle ────────────────── */
+  window.togglePassword = function (btn) {
+    var wrap = btn.closest('.password-wrap');
+    if (!wrap) return;
+    var input = wrap.querySelector('input');
+    if (!input) return;
+    var isHidden = input.type === 'password';
+    input.type = isHidden ? 'text' : 'password';
+    btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+    btn.innerHTML = '<i data-lucide="' + (isHidden ? 'eye-off' : 'eye') + '"></i>';
+    initLucide();
+  };
+
   /* ── Intersection Observer for scroll animations ─── */
   function initScrollReveal() {
     if (!window.IntersectionObserver) return;
@@ -205,15 +260,132 @@
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.1 });
+    }, { threshold: 0.05 });
     document.querySelectorAll('.card, .table-container').forEach(function (el) {
       el.classList.add('scroll-reveal');
       observer.observe(el);
     });
   }
 
+  /* ── Animated Aurora + Particle Constellation Background ── */
+  function initAnimatedBackground() {
+    if (document.querySelector('.animated-bg')) return;
+    var layer = document.createElement('div');
+    layer.className = 'animated-bg';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML =
+      '<div class="bg-blob bg-blob-1"></div>' +
+      '<div class="bg-blob bg-blob-2"></div>' +
+      '<div class="bg-blob bg-blob-3"></div>' +
+      '<canvas id="bg-canvas"></canvas>';
+    document.body.insertBefore(layer, document.body.firstChild);
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    var canvas = document.getElementById('bg-canvas');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var width = 0, height = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var mouse = { x: -9999, y: -9999 };
+    var nodes = [];
+    var nodeCount = window.innerWidth < 768 ? 22 : 44;
+
+    var rgb = '99, 102, 241';
+    if (document.body.classList.contains('doctor-portal')) rgb = '14, 165, 233';
+    else if (document.body.classList.contains('patient-portal')) rgb = '37, 99, 235';
+    else if (document.body.classList.contains('auth-portal')) rgb = '13, 148, 136';
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('mousemove', function (e) {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    }, { passive: true });
+    window.addEventListener('mouseleave', function () {
+      mouse.x = -9999;
+      mouse.y = -9999;
+    });
+
+    for (var i = 0; i < nodeCount; i++) {
+      nodes.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        r: 1.8 + Math.random() * 2.4,
+        plus: i % 7 === 0
+      });
+    }
+
+    var rafId = null;
+    function frame() {
+      if (document.hidden) {
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        n.x += n.vx;
+        n.y += n.vy;
+
+        if (n.x < -20) n.x = width + 20;
+        else if (n.x > width + 20) n.x = -20;
+        if (n.y < -20) n.y = height + 20;
+        else if (n.y > height + 20) n.y = -20;
+
+        var dxm = mouse.x - n.x;
+        var dym = mouse.y - n.y;
+        var distM = Math.sqrt(dxm * dxm + dym * dym);
+        if (distM < 150 && distM > 1) {
+          n.x -= (dxm / distM) * 0.35;
+          n.y -= (dym / distM) * 0.35;
+        }
+
+        for (var j = i + 1; j < nodes.length; j++) {
+          var m = nodes[j];
+          var dx = n.x - m.x;
+          var dy = n.y - m.y;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 145) {
+            var alpha = (1 - dist / 145) * 0.18;
+            ctx.strokeStyle = 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+          }
+        }
+
+        ctx.fillStyle = 'rgba(' + rgb + ', 0.34)';
+        if (n.plus) {
+          ctx.fillRect(n.x - 4, n.y - 1.2, 8, 2.4);
+          ctx.fillRect(n.x - 1.2, n.y - 4, 2.4, 8);
+        } else {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
   /* ── Init ────────────────────────────────────────── */
   document.addEventListener('DOMContentLoaded', function () {
+    initAnimatedBackground();
     initLucide();
     initAlerts();
     initStagger();

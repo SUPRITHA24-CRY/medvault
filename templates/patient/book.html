@@ -1,57 +1,122 @@
 {% extends "patient/base.html" %}
-{% block title %}Book Appointment — Patient{% endblock %}
+{% block title %}Book Appointment — MedVault{% endblock %}
+{% block page_title %}Book Appointment{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>📅 Book Appointment</h1>
-  <a href="/patient" class="btn btn-secondary">
-    <i data-lucide="arrow-left"></i> Back to Dashboard
-  </a>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="calendar-plus"></i> Book Appointment
+  </h1>
+  <div class="section-head-actions">
+    <a href="/patient" class="btn btn-secondary btn-sm">
+      <i data-lucide="arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
 </div>
 
-<div class="card" style="max-width: 600px; margin: 0 auto;">
+<p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.5rem; max-width: 640px;">
+  Choose your consultant, then pick a date and time. Your selected doctor is highlighted below.
+</p>
+
+{% if not doctors %}
+<div class="empty-state page-fade">
+  <i data-lucide="stethoscope"></i>
+  <p>No doctors available right now.</p>
+  <p>Please check back later or contact the hospital administration.</p>
+</div>
+{% else %}
+
+<div class="doctor-grid page-fade">
+  {% for d in doctors %}
+  <label class="doctor-card radio {% if loop.index0 == 0 %}selected{% endif %}" style="cursor: pointer;">
+    <input type="radio" name="doctor_id" value="{{ d.doctor_id }}" {% if loop.index0 == 0 %}checked{% endif %} onchange="this.closest('.doctor-grid').querySelectorAll('.doctor-card').forEach(c=>c.classList.remove('selected')); this.closest('.doctor-card').classList.add('selected');"/>
+    <div class="doc-select-badge"><i data-lucide="check" style="width:14px;height:14px;"></i></div>
+    <div class="doc-avatar">{{ d.name[0] if d.name else 'D' }}</div>
+    <div class="doc-header">
+      <div>
+        <div class="doc-name">Dr. {{ d.name }}</div>
+        <div class="doc-specialty">{{ d.specialization or 'General Practitioner' }}</div>
+      </div>
+      <span class="chip primary">{{ d.dept_name or 'General Medicine' }}</span>
+    </div>
+    <div class="doc-meta">
+      <i data-lucide="phone" style="width:14px;height:14px;"></i>
+      <span>{{ d.phone or 'Not listed' }}</span>
+    </div>
+    <div class="doc-meta">
+      <i data-lucide="calendar-days" style="width:14px;height:14px;"></i>
+      <span>Available: {{ d.available_days or 'Mon–Fri' }}</span>
+    </div>
+  </label>
+  {% endfor %}
+</div>
+
+<div class="card page-fade" style="max-width: 640px; margin-top: 1.75rem;">
   <div style="margin-bottom: 1.5rem;">
-    <h2 style="font-size: 1.2rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">Schedule Appointment</h2>
-    <p style="font-size: 0.82rem; color: var(--text-muted);">Choose a doctor, pick date & time, and add notes if required.</p>
+    <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">Schedule Details</h2>
+    <p style="font-size: 0.82rem; color: var(--text-muted);">Pick your preferred date and time slot.</p>
   </div>
-  
+
   <form method="POST">
-    <div class="form-group">
-      <label>Select Consultant Doctor *</label>
-      <select name="doctor_id" required>
-        <option value="">Choose Doctor...</option>
-        {% for d in doctors %}
-          <option value="{{ d.doctor_id }}">
-            Dr. {{ d.name }} — {{ d.specialization or 'General Practitioner' }} ({{ d.dept_name or 'General Medicine' }})
-          </option>
-        {% endfor %}
-      </select>
-    </div>
-    
-    <div class="form-row">
-      <div class="form-group">
-        <label>Appointment Date *</label>
-        <div class="search-input-wrap" style="margin-bottom: 0;">
-          <i data-lucide="calendar" style="position: absolute; left: 1rem; color: var(--text-muted); width: 18px; height: 18px;"></i>
-          <input type="date" name="appt_date" class="form-control" required style="padding-left: 2.75rem;"/>
-        </div>
+    <input type="hidden" name="doctor_id" id="book-doctor-id" value="{{ doctors[0].doctor_id }}"/>
+
+    <div class="form-section">
+      <div class="form-section-title">
+        <i data-lucide="calendar"></i> Appointment Date
       </div>
-      <div class="form-group">
-        <label>Appointment Time *</label>
-        <div class="search-input-wrap" style="margin-bottom: 0;">
-          <i data-lucide="clock" style="position: absolute; left: 1rem; color: var(--text-muted); width: 18px; height: 18px;"></i>
-          <input type="time" name="appt_time" class="form-control" required style="padding-left: 2.75rem;"/>
-        </div>
+      <div class="search-input-wrap" style="margin-bottom: 0;">
+        <i data-lucide="calendar" style="position: absolute; left: 1rem; color: var(--text-muted); width: 17px; height: 17px;"></i>
+        <input type="date" name="appt_date" id="book-date" class="form-control" required style="padding-left: 2.6rem;"/>
       </div>
     </div>
-    
-    <div class="form-group">
-      <label>Reason / Notes</label>
-      <textarea name="notes" class="form-control" rows="3" placeholder="Specify any symptoms, reason for consultation, or notes for the doctor..."></textarea>
+
+    <div class="form-section">
+      <div class="form-section-title">
+        <i data-lucide="clock"></i> Appointment Time
+      </div>
+      <div class="search-input-wrap" style="margin-bottom: 0;">
+        <i data-lucide="clock" style="position: absolute; left: 1rem; color: var(--text-muted); width: 17px; height: 17px;"></i>
+        <input type="time" name="appt_time" class="form-control" required style="padding-left: 2.6rem;"/>
+      </div>
     </div>
-    
-    <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 1rem;">
-      <i data-lucide="calendar-plus"></i> Confirm Appointment
+
+    <div class="form-section">
+      <div class="form-section-title">
+        <i data-lucide="file-text"></i> Reason / Notes (optional)
+      </div>
+      <textarea name="notes" class="form-control" rows="3" placeholder="Symptoms, reason for visit, or anything the doctor should know..."></textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 1rem; padding: 0.85rem;">
+      <i data-lucide="check-circle-2"></i> Confirm Appointment
     </button>
   </form>
 </div>
+
+{% endif %}
+
+<script>
+(function () {
+  // Keep hidden input in sync with selected radio
+  var radios = document.querySelectorAll('input[name="doctor_id"]');
+  var hidden = document.getElementById('book-doctor-id');
+  radios.forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (hidden) hidden.value = r.value;
+    });
+  });
+
+  // Default min date = today (YYYY-MM-DD)
+  var dateInput = document.getElementById('book-date');
+  if (dateInput) {
+    var today = new Date();
+    var iso = today.getFullYear() + '-' +
+      String(today.getMonth() + 1).padStart(2, '0') + '-' +
+      String(today.getDate()).padStart(2, '0');
+    dateInput.setAttribute('min', iso);
+    if (!dateInput.value) dateInput.value = iso;
+  }
+  lucide.createIcons();
+})();
+</script>
 {% endblock %}

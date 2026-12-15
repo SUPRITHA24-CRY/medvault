@@ -1,11 +1,54 @@
 {% extends "admin/base.html" %}
 {% block title %}Patients — Admin{% endblock %}
+{% block page_title %}Patients Management{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Patients Management</h1>
-  <a href="/admin/patients/add" class="btn btn-primary">
-    <i data-lucide="plus"></i> Add Patient
-  </a>
+<div class="breadcrumb page-fade">
+  <a href="/admin"><i data-lucide="home" style="width:13px;height:13px;"></i> Admin</a>
+  <span>/ Patients</span>
+</div>
+
+<div class="section-head page-fade">
+  <h1 class="section-title">
+    <i data-lucide="users" style="width:17px;height:17px;"></i> Patients Management
+  </h1>
+  <div class="section-head-actions">
+    <a href="/admin/assistant" class="btn btn-secondary">
+      <i data-lucide="sparkles"></i> Full AI Copilot
+    </a>
+    <a href="/admin/patients/add" class="btn btn-primary">
+      <i data-lucide="plus"></i> Add Patient
+    </a>
+  </div>
+</div>
+
+<!-- Inline Patient AI Assistant Card -->
+<div class="admin-ai-card page-fade">
+  <div class="admin-ai-head">
+    <div class="admin-ai-title">
+      <div class="avatar" style="width:38px;height:38px;"><i data-lucide="bot"></i></div>
+      <div>
+        <h2>Patient AI Assistant</h2>
+        <p>Ask anything about patient records, blood groups, admissions, or unpaid bills.</p>
+      </div>
+    </div>
+    <span class="assistant-status-dot">Live Patient DB Connected</span>
+  </div>
+
+  <div class="admin-ai-chips">
+    <button type="button" class="assistant-chip admin-pat-chip" data-q="Show recent patients">Recent patients</button>
+    <button type="button" class="assistant-chip admin-pat-chip" data-q="Which patients have unpaid bills?">Unpaid bills by patient</button>
+    <button type="button" class="assistant-chip admin-pat-chip" data-q="Show blood group breakdown">Blood group summary</button>
+    <button type="button" class="assistant-chip admin-pat-chip" data-q="Give me a hospital summary">Hospital summary</button>
+  </div>
+
+  <form class="admin-ai-form" id="adminPatAiForm">
+    <input type="text" id="adminPatAiInput" maxlength="1000" placeholder="e.g. Find patient Arjun, Who has O+ blood?, Patient #1..." autocomplete="off" required/>
+    <button type="submit" id="adminPatAiSend" class="btn btn-primary">
+      <i data-lucide="sparkles"></i> Ask AI
+    </button>
+  </form>
+
+  <div class="admin-ai-reply" id="adminPatAiReply"></div>
 </div>
 
 <!-- Search Bar -->
@@ -14,7 +57,12 @@
     <i data-lucide="search"></i>
     <input type="text" name="search" placeholder="Search by patient name or ID..." value="{{ search }}"/>
   </div>
-  <button type="submit" class="btn btn-secondary">Search</button>
+  {% if search %}
+  <a href="/admin/patients" class="btn btn-secondary">
+    <i data-lucide="x"></i> Clear
+  </a>
+  {% endif %}
+  <button type="submit" class="btn btn-primary">Search</button>
 </form>
 
 <!-- Patients Table -->
@@ -23,9 +71,9 @@
     <h2 style="font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
       <i data-lucide="list" style="width: 18px; height: 18px; color: var(--primary);"></i> Patient Records
     </h2>
-    <span style="font-size: 0.8rem; color: var(--text-muted);">Total: {{ patients|length }} records</span>
+    <span class="chip primary">{{ patients|length }} records</span>
   </div>
-  
+
   {% if patients %}
   <table class="modern-table">
     <thead>
@@ -63,9 +111,14 @@
         <td>{{ p.email or '—' }}</td>
         <td style="color: var(--text-muted);">{{ p.admitted_on }}</td>
         <td>
-          <a href="/admin/patients/delete/{{ p.patient_id }}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete patient #{{ p.patient_id }}?')">
-            <i data-lucide="trash-2" style="width:14px; height:14px;"></i> Delete
-          </a>
+          <div class="action-group">
+            <button type="button" class="action-btn-sm" title="Ask AI about {{ p.name }}" onclick="window.askAdminPatientAi('Find patient #{{ p.patient_id }} {{ p.name }}')">
+              <i data-lucide="sparkles"></i>
+            </button>
+            <a href="/admin/patients/delete/{{ p.patient_id }}" class="action-btn-sm btn-danger" title="Delete patient" onclick="return confirm('Are you sure you want to delete patient #{{ p.patient_id }}?')">
+              <i data-lucide="trash-2"></i>
+            </a>
+          </div>
         </td>
       </tr>
       {% endfor %}
@@ -75,7 +128,56 @@
   <div class="empty-state">
     <i data-lucide="users-2"></i>
     <p>No patients found matching the criteria.</p>
+    <p><a href="/admin/patients/add">Register a new patient</a> or <a href="/admin/patients">reset search filters</a>.</p>
   </div>
   {% endif %}
 </div>
+
+<script>
+(function () {
+  var form = document.getElementById('adminPatAiForm');
+  var input = document.getElementById('adminPatAiInput');
+  var send = document.getElementById('adminPatAiSend');
+  var replyBox = document.getElementById('adminPatAiReply');
+
+  async function askAdminPatientAi(question) {
+    if (!question) return;
+    input.value = question;
+    send.disabled = true;
+    replyBox.classList.add('visible');
+    replyBox.innerHTML = '<div class="typing"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>';
+    try {
+      var res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: question })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (res.ok) {
+        replyBox.innerHTML = window.renderAiMarkdown ? window.renderAiMarkdown(data.reply) : data.reply;
+      } else {
+        replyBox.textContent = data.error || 'Unable to fetch an answer right now.';
+      }
+    } catch (e) {
+      replyBox.textContent = 'Could not connect to the AI service. Please try again.';
+    } finally {
+      send.disabled = false;
+    }
+  }
+
+  window.askAdminPatientAi = askAdminPatientAi;
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = input.value.trim();
+    if (q) askAdminPatientAi(q);
+  });
+
+  document.querySelectorAll('.admin-pat-chip').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      askAdminPatientAi(btn.dataset.q);
+    });
+  });
+})();
+</script>
 {% endblock %}
