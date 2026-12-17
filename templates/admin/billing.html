@@ -103,9 +103,12 @@
         <td>
           {% if not b.paid %}
             <div class="action-group">
-              <a href="/admin/billing/pay/{{ b.bill_id }}" class="action-btn-sm btn-success" title="Mark bill as paid" onclick="return confirm('Mark this bill as Paid?')">
-                <i data-lucide="check"></i>
-              </a>
+              <form method="POST" action="/admin/billing/pay/{{ b.bill_id }}" onsubmit="return confirm('Record an offline payment for this bill?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button type="submit" class="action-btn-sm btn-success" title="Record an offline payment">
+                  <i data-lucide="check"></i>
+                </button>
+              </form>
             </div>
           {% else %}
             <span style="font-size: 0.8rem; color: var(--text-muted);">No action</span>

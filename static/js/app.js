@@ -16,7 +16,19 @@
     var icons = { success: 'check-circle-2', error: 'x-circle', info: 'info', warning: 'alert-triangle' };
     var toast = document.createElement('div');
     toast.className = 'toast toast-' + type;
-    toast.innerHTML = '<i data-lucide="' + (icons[type] || 'info') + '"></i><span>' + msg + '</span><button class="toast-close" onclick="this.parentElement.remove()"><i data-lucide="x"></i></button>';
+    var icon = document.createElement('i');
+    icon.setAttribute('data-lucide', icons[type] || 'info');
+    var message = document.createElement('span');
+    message.textContent = String(msg);
+    var close = document.createElement('button');
+    close.className = 'toast-close';
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Dismiss notification');
+    close.innerHTML = '<i data-lucide="x"></i>';
+    close.addEventListener('click', function () { toast.remove(); });
+    toast.appendChild(icon);
+    toast.appendChild(message);
+    toast.appendChild(close);
     container.appendChild(toast);
     if (typeof lucide !== 'undefined') lucide.createIcons();
     requestAnimationFrame(function () {

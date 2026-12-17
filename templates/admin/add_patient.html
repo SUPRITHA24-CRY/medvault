@@ -27,6 +27,7 @@
   </div>
   
   <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
     <div class="form-row">
       <div class="form-group">
         <label>Full Name *</label>
@@ -70,8 +71,8 @@
     </div>
     
     <div class="form-group">
-      <label>Password (Default: patient123)</label>
-      <input type="text" name="password" class="form-control" placeholder="patient123"/>
+      <label>Temporary Password *</label>
+      <input type="password" name="password" class="form-control" required minlength="8" autocomplete="new-password"/>
     </div>
     
     <div class="form-group">

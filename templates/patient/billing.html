@@ -11,6 +11,9 @@
     <i data-lucide="credit-card" style="width:17px;height:17px;"></i> Billing & Invoices
   </h1>
 </div>
+<p style="color: var(--text-muted); margin: -.5rem 0 1.5rem;">
+  Pay an outstanding invoice securely by UPI or QR through Razorpay Checkout.
+</p>
 
 <!-- Pending Bills Card -->
 <div class="card" style="border-left-color: var(--color-danger); margin-bottom: 2rem;">
@@ -50,6 +53,7 @@
         <th>Amount</th>
         <th>Bill Date</th>
         <th>Status</th>
+        <th>Payment</th>
       </tr>
     </thead>
     <tbody>
@@ -65,6 +69,14 @@
             <span class="badge badge-red"><i data-lucide="alert-triangle"></i> Unpaid</span>
           {% endif %}
         </td>
+        <td>
+          {% if not b.paid %}
+          <button type="button" class="btn btn-primary btn-sm pay-bill-button"
+                  data-bill-id="{{ b.bill_id }}">
+            <i data-lucide="qr-code"></i> Pay with UPI / QR
+          </button>
+          {% else %}<span style="color:var(--text-muted);">Paid</span>{% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
@@ -76,4 +88,65 @@
   </div>
   {% endif %}
 </div>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function () {
+  var csrf = document.querySelector('meta[name="csrf-token"]').content;
+  document.querySelectorAll('.pay-bill-button').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      button.disabled = true;
+      try {
+        var response = await fetch('/api/payments/razorpay/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+          body: JSON.stringify({ bill_id: Number(button.dataset.billId) })
+        });
+        var order = await response.json();
+        if (!response.ok) throw new Error(order.error || 'Unable to start checkout.');
+        if (typeof window.Razorpay !== 'function') throw new Error('Payment checkout could not be loaded.');
+
+        var checkout = new Razorpay({
+          key: order.key_id,
+          amount: order.amount,
+          currency: order.currency,
+          name: 'MedVault',
+          description: 'Payment for bill #' + order.bill_id,
+          order_id: order.order_id,
+          method: 'upi',
+          prefill: order.prefill,
+          theme: { color: '#2563eb' },
+          handler: async function (payment) {
+            try {
+              var verifyResponse = await fetch('/api/payments/razorpay/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                body: JSON.stringify(payment)
+              });
+              var result = await verifyResponse.json();
+              if (!verifyResponse.ok || result.paid !== true) {
+                throw new Error(result.error || 'Payment is not confirmed yet.');
+              }
+              window.location.reload();
+            } catch (error) {
+              window.showToast(error.message, 'error');
+              button.disabled = false;
+            }
+          },
+          modal: { ondismiss: function () { button.disabled = false; } }
+        });
+        checkout.on('payment.failed', function (event) {
+          var description = event.error && event.error.description;
+          window.showToast(description || 'Payment failed. You can try again.', 'error');
+          button.disabled = false;
+        });
+        checkout.open();
+      } catch (error) {
+        window.showToast(error.message, 'error');
+        button.disabled = false;
+      }
+    });
+  });
+  if (window.lucide) window.lucide.createIcons();
+})();
+</script>
 {% endblock %}

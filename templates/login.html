@@ -78,6 +78,7 @@
         </div>
 
         <form method="POST" action="/">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
           <input type="hidden" name="role" id="role-input" value="admin"/>
 
           <div class="form-group">
@@ -86,7 +87,7 @@
               <i data-lucide="user-check" id="username-icon"></i>
               <input type="text" name="username" id="username" required placeholder="Enter username" class="form-control" style="padding-left: 2.75rem;"/>
             </div>
-            <span class="form-hint" id="username-hint">Demo: admin</span>
+            <span class="form-hint" id="username-hint">Use your administrator username</span>
           </div>
 
           <div class="form-group">
@@ -98,12 +99,7 @@
                 <i data-lucide="eye"></i>
               </button>
             </div>
-            <span class="form-hint" id="password-hint">Demo: admin123</span>
-          </div>
-
-          <div class="demo-fill-bar" id="demo-fill-bar">
-            <span id="demo-fill-label">Quick test: <strong>admin</strong> / <strong>admin123</strong></span>
-            <button type="button" class="demo-fill-btn" onclick="fillDemoCredentials()">Fill Demo</button>
+            <span class="form-hint" id="password-hint">Use your account password</span>
           </div>
 
           <button type="submit" class="btn btn-primary btn-lg" id="login-btn" style="width: 100%; margin-top: 1rem;">
@@ -123,16 +119,11 @@
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script>
   const roles = {
-    admin:   { label:'Username', placeholder:'Enter username', icon:'shield-check', uhint:'Demo: admin', phint:'Demo: admin123', demoUser:'admin', demoPass:'admin123', demoText:'Quick test: <strong>admin</strong> / <strong>admin123</strong>', btn:'Login as Admin' },
-    doctor:  { label:'License Number', placeholder:'Enter your license number', icon:'stethoscope', uhint:'Sample: LIC-CARD-001', phint:'Sample: doctor123', demoUser:'LIC-CARD-001', demoPass:'doctor123', demoText:'Sample doctor: <strong>LIC-CARD-001</strong> / <strong>doctor123</strong>', btn:'Login as Doctor' },
-    patient: { label:'Email Address', placeholder:'Enter your email address', icon:'mail', uhint:'Sample: arjun@email.com', phint:'Sample: patient123', demoUser:'arjun@email.com', demoPass:'patient123', demoText:'Sample patient: <strong>arjun@email.com</strong> / <strong>patient123</strong>', btn:'Login as Patient' }
+    admin:   { label:'Username', placeholder:'Enter username', icon:'shield-check', uhint:'Use your administrator username', phint:'Use your account password', btn:'Login as Admin' },
+    doctor:  { label:'License Number', placeholder:'Enter your license number', icon:'stethoscope', uhint:'Enter your registered license number', phint:'Use your account password', btn:'Login as Doctor' },
+    patient: { label:'Email Address', placeholder:'Enter your email address', icon:'mail', uhint:'Enter your registered email address', phint:'Use your account password', btn:'Login as Patient' }
   };
   let activeRole = 'admin';
-  function fillDemoCredentials() {
-    const r = roles[activeRole];
-    document.getElementById('username').value = r.demoUser;
-    document.getElementById('password').value = r.demoPass;
-  }
   function setRole(role, el) {
     activeRole = role;
     document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
@@ -143,7 +134,6 @@
     document.getElementById('username').placeholder = r.placeholder;
     document.getElementById('username-hint').textContent = r.uhint;
     document.getElementById('password-hint').textContent = r.phint;
-    document.getElementById('demo-fill-label').innerHTML = r.demoText;
     document.getElementById('login-btn').querySelector('span').textContent = r.btn;
     const userIcon = document.getElementById('username-icon');
     userIcon.setAttribute('data-lucide', r.icon === 'stethoscope' ? 'stethoscope' : (r.icon === 'mail' ? 'mail' : 'user-check'));

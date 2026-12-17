@@ -290,6 +290,7 @@ class TestFlaskTemplatesAndAPIs(unittest.TestCase):
             "/admin", "/admin/patients", "/admin/patients/add", "/admin/doctors",
             "/admin/doctors/add", "/admin/appointments", "/admin/billing",
             "/admin/billing/add", "/admin/reports", "/admin/assistant",
+            "/admin/audit",
         ):
             res = self.client.get(route)
             self.assertEqual(res.status_code, 200, f"Failed {route}")

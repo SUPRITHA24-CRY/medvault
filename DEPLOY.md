@@ -41,7 +41,7 @@ Use a free remote MySQL host (pick one):
 1. Create a database (note **host**, **port**, **username**, **password**, **database name**).
 2. Open their **phpMyAdmin** (or SQL console).
 3. Run **`setup.sql`** (full file).
-4. Run **`alter.sql`** (adds login columns for doctors/patients).
+4. Run **`alter.sql`** to add login columns, payment tracking, notifications, and audit tables.
 
 Keep those credentials — you will paste them into Render.
 
@@ -74,6 +74,13 @@ In your service → **Environment** → add:
 | `MYSQL_PASSWORD` | From your MySQL provider |
 | `MYSQL_DATABASE` | e.g. `hospital_db` or provider DB name |
 | `MYSQL_SSL` | `false` (set `true` only if provider requires SSL) |
+| `ADMIN_USERNAME` | Administrator sign-in name (default `admin`) |
+| `ADMIN_PASSWORD` | Strong, unique administrator password |
+| `RAZORPAY_KEY_ID` | Razorpay test key ID (`rzp_test_...`) |
+| `RAZORPAY_KEY_SECRET` | Razorpay test key secret |
+| `RAZORPAY_WEBHOOK_SECRET` | Secret configured for the Razorpay webhook |
+| `AI_PROVIDER` | `mock` by default; configure external AI only after reviewing privacy terms |
+| `AI_ALLOW_HEALTH_DATA_SHARING` | Keep `false` unless external sharing is explicitly approved |
 
 Click **Save Changes** → **Manual Deploy** (or wait for auto deploy).
 
@@ -87,15 +94,29 @@ When deploy status is **Live**, open:
 
 Example: `https://medvault-hospital.onrender.com`
 
-### Demo logins (after `alter.sql` is imported)
+### Initial account setup
 
-| Role | Login | Password |
-|------|--------|----------|
-| Admin | `admin` | `admin123` |
-| Doctor | `LIC-CARD-001` | `doctor123` |
-| Patient | `arjun@email.com` | `patient123` |
+Set `ADMIN_USERNAME` and a strong `ADMIN_PASSWORD` in the hosting dashboard. Do not
+use shared demo passwords. Successful login with an existing legacy plaintext
+password upgrades that password to a hash. New patient accounts are created through
+registration. For seeded staff accounts, provision a password using a secure,
+administrator-approved reset procedure; store only a Werkzeug password hash in the
+account's `password` column, never the raw password.
 
 ---
+
+### Payments and reminders
+
+Razorpay test keys enable UPI/QR checkout. Enable those payment methods in your
+Razorpay test account and set its webhook URL to
+`https://<your-service-name>.onrender.com/api/payments/razorpay/webhook`, with the
+`payment.captured` event enabled and the same webhook secret stored above. The app
+validates the checkout signature and verifies the captured payment with Razorpay
+before updating the bill.
+
+The daily reminder task is `python send_reminders.py`. Run it once per day from an
+external scheduler/cron service pointed at the same database. It creates in-app
+notifications; patients see these after signing in.
 
 ## Troubleshooting
 
@@ -103,7 +124,9 @@ Example: `https://medvault-hospital.onrender.com`
 |--------|-----|
 | **Deploy failed** | Check Render **Logs** tab for Python/pip errors |
 | **502 / app crashes** | Wrong `MYSQL_*` env vars or DB not reachable |
-| **Can't login** | Run `alter.sql` on cloud DB; confirm tables have `password` columns |
+| **Can't login** | Run `alter.sql`; confirm account emails/license numbers and passwords are configured |
+| **Payment checkout unavailable** | Set Razorpay test key ID and secret; check the provider dashboard has UPI/QR test methods enabled |
+| **Payment stays pending** | Confirm automatic capture and webhook configuration; verify provider-side transaction status |
 | **Slow first load** | Free Render spins down after ~15 min idle — first request wakes it (~30–60s) |
 
 ---
@@ -117,3 +140,4 @@ Example: `https://medvault-hospital.onrender.com`
 | Run | `python app.py` | Automatic via gunicorn |
 
 Do **not** commit `.env` or real passwords to GitHub.
+Use Razorpay test keys until production readiness, compliance, and live-account approval are confirmed.

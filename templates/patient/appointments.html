@@ -38,6 +38,7 @@
         <th>Appt Time</th>
         <th>Status</th>
         <th>Notes</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody>
@@ -63,6 +64,14 @@
           {% endif %}
         </td>
         <td style="color: var(--text-muted); font-size: 0.85rem;">{{ a.notes or '—' }}</td>
+        <td>
+          {% if a.status == 'Scheduled' and (a.appt_date|string) >= (today|string) %}
+          <form method="POST" action="/patient/appointments/cancel/{{ a.appointment_id }}" onsubmit="return confirm('Cancel this appointment?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <button type="submit" class="btn btn-sm btn-outline">Cancel</button>
+          </form>
+          {% else %}—{% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>

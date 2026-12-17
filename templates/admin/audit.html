@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% block title %}Audit Log — Admin{% endblock %}
+{% block page_title %}Audit Log{% endblock %}
+{% block content %}
+<div class="breadcrumb page-fade">
+  <a href="/admin">Admin</a><span>/ Audit Log</span>
+</div>
+<div class="section-head page-fade">
+  <h1 class="section-title"><i data-lucide="clipboard-list"></i> Recent Audit Events</h1>
+</div>
+<p style="color:var(--text-muted);margin-bottom:1rem;">Latest 200 access and change events. Sensitive clinical content is not included.</p>
+<div class="table-container">
+  {% if entries %}
+  <table class="modern-table">
+    <thead>
+      <tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>ID</th><th>Details</th></tr>
+    </thead>
+    <tbody>
+      {% for entry in entries %}
+      <tr>
+        <td>{{ entry.created_at }}</td>
+        <td>{{ entry.actor_role }}{% if entry.actor_id is not none %} #{{ entry.actor_id }}{% endif %}</td>
+        <td>{{ entry.action }}</td>
+        <td>{{ entry.resource_type }}</td>
+        <td>{{ entry.resource_id }}</td>
+        <td>{{ entry.details }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state"><i data-lucide="clipboard"></i><p>No audit events yet.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

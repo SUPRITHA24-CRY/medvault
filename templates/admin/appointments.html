@@ -78,12 +78,14 @@
         <td>
           {% if a.status == 'Scheduled' %}
             <div class="action-group">
-              <a href="/admin/appointments/update/{{ a.appointment_id }}/Completed" class="action-btn-sm btn-success" title="Mark as Completed">
-                <i data-lucide="check"></i>
-              </a>
-              <a href="/admin/appointments/update/{{ a.appointment_id }}/Cancelled" class="action-btn-sm btn-danger" title="Cancel Appointment" onclick="return confirm('Cancel this appointment?')">
-                <i data-lucide="x"></i>
-              </a>
+              <form method="POST" action="/admin/appointments/update/{{ a.appointment_id }}/Completed">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button type="submit" class="action-btn-sm btn-success" title="Mark as Completed"><i data-lucide="check"></i></button>
+              </form>
+              <form method="POST" action="/admin/appointments/update/{{ a.appointment_id }}/Cancelled" onsubmit="return confirm('Cancel this appointment?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button type="submit" class="action-btn-sm btn-danger" title="Cancel Appointment"><i data-lucide="x"></i></button>
+              </form>
             </div>
           {% else %}
             <span style="font-size: 0.8rem; color: var(--text-muted);">No action</span>

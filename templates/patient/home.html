@@ -10,6 +10,26 @@
       <h1>Welcome back, {{ patient.name }}</h1>
       <p>Book visits, view records, and manage your health bills in one place.</p>
     </div>
+
+    {% if notifications %}
+    <div class="card stagger-in" style="border-left-color: var(--primary);">
+      <div class="card-header">
+        <h2 class="card-title"><i data-lucide="bell"></i> Notifications</h2>
+        <form method="POST" action="/patient/notifications/read">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <button type="submit" class="btn btn-sm btn-outline">Mark all read</button>
+        </form>
+      </div>
+      <ul style="padding-left: 1.25rem;">
+        {% for notification in notifications %}
+        <li style="margin:.5rem 0;color:var(--text-main);">
+          {{ notification.message }}
+          <small style="display:block;color:var(--text-muted);">{{ notification.created_at }}</small>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
     <div class="hero-banner-icon">
       <i data-lucide="heart-pulse"></i>
     </div>

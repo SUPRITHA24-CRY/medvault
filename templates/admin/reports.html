@@ -15,6 +15,15 @@
     <a href="/admin/assistant" class="btn btn-secondary btn-sm">
       <i data-lucide="sparkles"></i> Ask AI Copilot
     </a>
+    <form method="GET" action="{{ url_for('admin_reports_export') }}" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+      <select name="report" aria-label="Report to export" required>
+        <option value="appointments">Appointments</option>
+        <option value="billing">Billing</option>
+      </select>
+      <input type="date" name="from" aria-label="Start date"/>
+      <input type="date" name="to" aria-label="End date"/>
+      <button type="submit" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> Export CSV</button>
+    </form>
   </div>
 </div>
 

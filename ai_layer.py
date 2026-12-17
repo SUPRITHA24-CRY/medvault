@@ -217,7 +217,8 @@ DISCLAIMER = "AI-generated text. Must be reviewed by a qualified clinician."
 _BASE_SYSTEM = (
     "You are a clinical documentation assistant inside a hospital management system. "
     "Be concise, factual, and do not invent information that is not in the input. "
-    "If information is missing, say so."
+    "If information is missing, say so. Do not diagnose, recommend treatment, or change medication "
+    "dosages; direct clinical questions to a qualified clinician and urgent emergencies to local services."
 )
 
 EMERGENCY_TEXT = (
@@ -871,6 +872,8 @@ class HospitalAI:
             f"You are MedVault Clinical & Operations Assistant helping a logged-in {role}. "
             "Answer accurately using ONLY the live hospital database context provided below. "
             "Never invent patient IDs, names, diagnoses, or financial numbers. "
+            "Do not diagnose, prescribe, change medication dosages, or recommend treatment; "
+            "support documentation and operations only, and refer clinical decisions to a qualified clinician. "
             "Format clearly with short bullet points and bold labels.\n\n"
             f"LIVE DATABASE CONTEXT:\n{context_json[:12000]}"
         )
@@ -891,6 +894,8 @@ class HospitalAI:
             f"You are MedVault Clinical & Operations Assistant helping a logged-in {role}. "
             "Answer accurately using ONLY the live hospital database context provided below. "
             "Never invent patient IDs, names, diagnoses, or financial numbers. "
+            "Do not diagnose, prescribe, change medication dosages, or recommend treatment; "
+            "support documentation and operations only, and refer clinical decisions to a qualified clinician. "
             "Format clearly with short bullet points and bold labels.\n\n"
             f"LIVE DATABASE CONTEXT:\n{context_json[:12000]}"
         )

@@ -1,0 +1,33 @@
+{% extends "doctor/base.html" %}
+{% block title %}Add Medical Record — Doctor{% endblock %}
+{% block page_title %}Add Medical Record{% endblock %}
+{% block content %}
+<div class="breadcrumb page-fade">
+  <a href="/doctor">Doctor Portal</a><span>/</span>
+  <a href="/doctor/appointments">Appointments</a><span>/ Record</span>
+</div>
+<div class="section-head page-fade">
+  <h1 class="section-title"><i data-lucide="file-plus"></i> Add Medical Record</h1>
+</div>
+<div class="card" style="max-width:680px;margin:0 auto;">
+  <p style="color:var(--text-muted);margin-bottom:1.25rem;">
+    Appointment #{{ appointment.appointment_id }} with {{ appointment.patient }} on {{ appointment.appt_date }}
+  </p>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <div class="form-group">
+      <label>Diagnosis / Clinical Note *</label>
+      <textarea name="diagnosis" class="form-control" rows="3" maxlength="4000" required></textarea>
+    </div>
+    <div class="form-group">
+      <label>Treatment</label>
+      <textarea name="treatment" class="form-control" rows="3" maxlength="4000"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Prescription</label>
+      <textarea name="prescription" class="form-control" rows="3" maxlength="4000"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Save Record</button>
+  </form>
+</div>
+{% endblock %}

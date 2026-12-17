@@ -115,9 +115,12 @@
             <button type="button" class="action-btn-sm" title="Ask AI about {{ p.name }}" onclick="window.askAdminPatientAi('Find patient #{{ p.patient_id }} {{ p.name }}')">
               <i data-lucide="sparkles"></i>
             </button>
-            <a href="/admin/patients/delete/{{ p.patient_id }}" class="action-btn-sm btn-danger" title="Delete patient" onclick="return confirm('Are you sure you want to delete patient #{{ p.patient_id }}?')">
-              <i data-lucide="trash-2"></i>
-            </a>
+            <form method="POST" action="/admin/patients/delete/{{ p.patient_id }}" onsubmit="return confirm('Are you sure you want to delete patient #{{ p.patient_id }}?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <button type="submit" class="action-btn-sm btn-danger" title="Delete patient">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </form>
           </div>
         </td>
       </tr>

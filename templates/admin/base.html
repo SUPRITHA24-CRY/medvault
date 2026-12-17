@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="theme-color" content="#6366f1"/>
+  <meta name="csrf-token" content="{{ csrf_token() }}"/>
   <title>{% block title %}Admin — MedVault{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
   <!-- Load Lucide Icons CDN -->
@@ -63,6 +64,12 @@
         </a>
       </li>
       <li class="menu-item">
+        <a href="/admin/audit" {% if 'audit' in request.path %}class="active"{% endif %}>
+          <i data-lucide="clipboard-list"></i>
+          <span>Audit Log</span>
+        </a>
+      </li>
+      <li class="menu-item">
         <a href="/admin/assistant" {% if 'assistant' in request.path %}class="active"{% endif %}>
           <i data-lucide="sparkles"></i>
           <span>AI Assistant</span>
@@ -79,9 +86,12 @@
           <div class="user-name">{{ session.user.name }}</div>
           <div class="user-role">Administrator</div>
         </div>
-        <a href="/logout" class="btn-logout-sidebar" title="Logout" aria-label="Log out">
-          <i data-lucide="log-out" style="width:16px; height:16px;"></i>
-        </a>
+        <form method="POST" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <button type="submit" class="btn-logout-sidebar" title="Logout" aria-label="Log out">
+            <i data-lucide="log-out" style="width:16px; height:16px;"></i>
+          </button>
+        </form>
       </div>
     </div>
   </aside>
