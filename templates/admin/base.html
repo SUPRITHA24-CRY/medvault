@@ -7,6 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}"/>
   <title>{% block title %}Admin — MedVault{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/thread.css') }}"/>
   <!-- Load Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
@@ -141,5 +142,6 @@
 
 {% include '_chat_widget.html' %}
 <script>lucide.createIcons();</script>
+<script src="{{ url_for('static', filename='js/thread.js') }}"></script>
 </body>
 </html>

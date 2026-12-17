@@ -1,0 +1,15 @@
+{% extends "patient/base.html" %}
+{% block title %}{{ title }} — MedVault{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>{{ title }}</h1>
+  <div style="display: flex; gap: 8px;">
+    <a href="{{ back }}" class="btn btn-secondary">Back</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">Print or save PDF</button>
+  </div>
+</div>
+<div class="card doc-sheet">
+  <h2>MedVault · {{ title }}</h2>
+  <dl>{% for label, value in fields %}<dt>{{ label }}</dt><dd>{{ value or '—' }}</dd>{% endfor %}</dl>
+</div>
+{% endblock %}

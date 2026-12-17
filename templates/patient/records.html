@@ -36,7 +36,7 @@
     <tbody>
       {% for r in records %}
       <tr>
-        <td><strong>#{{ r.record_id }}</strong></td>
+        <td><a href="/patient/records/{{ r.record_id }}"><strong>#{{ r.record_id }}</strong> Print</a></td>
         <td>
           <div style="font-weight: 600; color: var(--color-danger);">{{ r.diagnosis or '—' }}</div>
         </td>

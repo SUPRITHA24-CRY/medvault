@@ -59,7 +59,7 @@
     <tbody>
       {% for b in bills %}
       <tr>
-        <td><strong>#{{ b.bill_id }}</strong></td>
+        <td><a href="/patient/billing/{{ b.bill_id }}"><strong>#{{ b.bill_id }}</strong> View</a></td>
         <td style="font-weight: 600; color: var(--text-main); font-size: 0.95rem;">₹{{ "%.2f"|format(b.amount) }}</td>
         <td style="color: var(--text-muted);">{{ b.bill_date }}</td>
         <td>
